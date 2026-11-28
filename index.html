@@ -203,6 +203,26 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .mnote{margin:0;font-size:14px;color:var(--mute)}.mmsg{margin:0;font-size:14px;min-height:20px}.mmsg.err{color:var(--p3)}
 .mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mlists{scrollbar-width:none}.mlists::-webkit-scrollbar{display:none}.macct{display:none}@media(max-width:760px){.macct{display:block;margin:-6px 0 10px}.macct .acct{margin:0;border:0;padding:8px 10px;background:var(--panel);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.macct .nb{min-height:36px;padding:0}}
+.cats{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 14px}
+.cchip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:20px;background:var(--card);border:1.5px solid var(--line);font-size:13px;min-height:34px;white-space:nowrap}
+.cchip i{width:8px;height:8px;border-radius:50%;background:var(--cc);flex:none}
+.cchip.on{background:color-mix(in srgb,var(--cc) 22%,var(--card));border-color:var(--cc);font-weight:700}
+.side h2 small,.mday h2 small{font-family:Manrope,sans-serif;font-size:14px;color:var(--mute);font-weight:500}
+.side .qa{margin:12px 0 10px}.none{color:var(--mute);margin:4px 0}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.mcal{background:var(--card);border-radius:20px;padding:6px 4px 0;border:1px solid var(--line);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mwd,.mwk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.mwd span{text-align:center;font-size:12px;color:var(--mute);padding:4px 0 2px}
+.md{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 0 5px;min-height:54px}
+.md span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.md.now span{color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.md.sel span{background:var(--btn);color:var(--btnink);box-shadow:none}
+.md.out span{color:var(--p0)}
+.md b{display:flex;gap:3px;height:6px}.md b i{width:6px;height:6px;border-radius:50%}
+.grab{display:grid;place-items:center;width:100%;height:24px;min-height:24px}
+.grab i{width:40px;height:4px;border-radius:4px;background:var(--p0)}
+.mday{background:var(--card);border-radius:20px;padding:16px 14px;margin-top:12px;border:1px solid var(--line)}
+.mday .qa{margin:12px 0 10px}.mday .task{padding:10px 2px}
 .tabbar{display:none}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:50;transition:transform .2s,visibility .2s;visibility:hidden;font-size:15px;max-width:92vw}
 #toast.on{transform:translate(-50%,0);visibility:visible}#toast button{color:var(--peach);font-weight:700}
@@ -464,27 +484,56 @@ function toggleTask(id){
 }
 
 /* ---------- calendar ---------- */
+let calExp=false,dayCat=null,calTouch=null;
+const isMob=()=>matchMedia('(max-width:760px)').matches;
+function catChips(){return `<div class="cats" id="dayCats" role="group" aria-label="Сфера задачи">${S.lists.map(l=>`<button type="button" class="cchip${dayCat===l.id?' on':''}" data-act="dayCat" data-l="${esc(l.id)}" style="--cc:${esc(l.color)}" aria-pressed="${dayCat===l.id}"><i></i>${esc(l.name)}</button>`).join('')}</div>`}
+function dayPanel(map){
+ const t=today(),sd=new Date(calSel+'T00:00'),all=map[calSel]||[],open=all.filter(x=>!x.done).sort((a,b)=>b.prio-a.prio),done=all.filter(x=>x.done);
+ const title=calSel===t?'Сегодня':calSel===addDays(t,1)?'Завтра':calSel===addDays(t,-1)?'Вчера':`${sd.getDate()} ${MONG[sd.getMonth()]}`;
+ return `<h2>${title} <small>· ${calSel===t||calSel===addDays(t,1)||calSel===addDays(t,-1)?sd.getDate()+' '+MONG[sd.getMonth()]+', ':''}${WDF[sd.getDay()]}</small></h2>
+  <form class="qa" id="dayAdd"><input type="text" id="dayIn" autocomplete="off" placeholder="Задача на этот день" aria-label="Задача на этот день"><button class="btn" aria-label="Добавить">+</button></form>${catChips()}
+  ${open.length?`<ul class="tl">${open.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:'<p class="none">На этот день задач нет.</p>'}
+  ${done.length?`<div class="grp">Выполнено · ${done.length}</div><ul class="tl">${done.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:''}`;
+}
+function renderCalMob(map){
+ const t=today(),sd=new Date(calSel+'T00:00'),y=sd.getFullYear(),m=sd.getMonth();let weeks;
+ if(calExp){const off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),nw=Math.ceil((off+n)/7);weeks=[...Array(nw)].map((_,w)=>[...Array(7)].map((_,i)=>new Date(y,m,1-off+w*7+i)))}
+ else{const off=(sd.getDay()+6)%7;weeks=[[...Array(7)].map((_,i)=>new Date(y,m,sd.getDate()-off+i))]}
+ const cell=d=>{const k=iso(d),open=(map[k]||[]).filter(x=>!x.done),cols=[...new Set(open.map(x=>L(x.listId).color))].slice(0,3);
+  return `<button class="md${k===calSel?' sel':''}${k===t?' now':''}${calExp&&d.getMonth()!==m?' out':''}" data-act="day" data-d="${k}" aria-label="${d.getDate()} ${MONG[d.getMonth()]}${open.length?', задач: '+open.length:''}"><span>${d.getDate()}</span><b>${cols.map(c=>`<i style="background:${esc(c)}"></i>`).join('')}</b></button>`};
+ $('#main').innerHTML=`<div class="mhead"><h1>${MONN[m]}${y!==new Date().getFullYear()?' '+y:''}</h1><button class="btn ghost" data-act="calToday">Сегодня</button></div>
+  <section class="mcal${calExp?' exp':''}" id="mcal"><div class="mwd">${WD.map(w=>`<span>${w}</span>`).join('')}</div>${weeks.map(w=>`<div class="mwk">${w.map(cell).join('')}</div>`).join('')}
+   <button class="grab" data-act="calExp" aria-label="${calExp?'Свернуть до недели':'Развернуть месяц'}"><i></i></button></section>
+  <section class="mday">${dayPanel(map)}</section>`;
+}
 function renderCal(){
- const t=today(),first=new Date(calY,calM,1),off=(first.getDay()+6)%7,map={};
- S.tasks.forEach(x=>{if(x.date)(map[x.date]=map[x.date]||[]).push(x)});
+ const map={};S.tasks.forEach(x=>{if(x.date)(map[x.date]=map[x.date]||[]).push(x)});
+ if(isMob())return renderCalMob(map);
+ const t=today(),first=new Date(calY,calM,1),off=(first.getDay()+6)%7;
  let cells='';
  for(let i=0;i<42;i++){
-  const d=new Date(calY,calM,1-off+i),k=iso(d),list=(map[k]||[]).sort((a,b)=>a.done-b.done||b.prio-a.prio);
+  const d=new Date(calY,calM,1-off+i),k=iso(d),list=(map[k]||[]).slice().sort((a,b)=>a.done-b.done||b.prio-a.prio);
   cells+=`<div class="cell${d.getMonth()!==calM?' out':''}${k===t?' now':''}${k===calSel?' sel':''}" data-act="day" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()} ${MONG[d.getMonth()]}">
    <span class="dn2">${d.getDate()}</span>${list.slice(0,3).map(x=>`<div class="ev p${x.prio}${x.done?' done':''}" data-act="open" data-id="${esc(x.id)}" draggable="true" style="--hl:${esc(L(x.listId).color)}">${esc(x.title)}</div>`).join('')}
    ${list.length>3?`<span class="more">ещё ${list.length-3}</span>`:''}<span class="dots">${list.filter(x=>!x.done).slice(0,4).map(()=>'<i></i>').join('')}</span></div>`;
  }
- const sd=new Date(calSel+'T00:00'),dayT=(map[calSel]||[]).sort((a,b)=>a.done-b.done||b.prio-a.prio),nod=S.tasks.filter(x=>!x.date&&!x.done);
+ const nod=S.tasks.filter(x=>!x.date&&!x.done);
  $('#main').innerHTML=`<div class="head"><h1>${MONN[calM]} ${calY}</h1><div class="sp"></div>
   <button class="ib" data-act="calMove" data-n="-1" aria-label="Предыдущий месяц">‹</button><button class="btn ghost" data-act="calToday">Сегодня</button><button class="ib" data-act="calMove" data-n="1" aria-label="Следующий месяц">›</button></div>
   <div class="cal"><div><div class="wd">${WD.map(w=>`<div>${w}</div>`).join('')}</div><div class="grid">${cells}</div>
   <p style="font-size:13px;color:var(--mute)">Перетащите задачу на другой день, чтобы перенести её.</p></div>
-  <aside class="side"><h2>${sd.getDate()} ${MONG[sd.getMonth()]}, ${WDF[sd.getDay()]}</h2>
-   <form class="qa" id="dayAdd"><input type="text" id="dayIn" autocomplete="off" placeholder="Задача на этот день" aria-label="Задача на этот день"><button class="btn" aria-label="Добавить">+</button></form>
-   ${dayT.length?`<ul class="tl">${dayT.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:'<p style="color:var(--mute)">На этот день задач нет.</p>'}
+  <aside class="side">${dayPanel(map)}
    ${nod.length?`<div class="grp">Без даты — перетащите в календарь</div><div class="nodate">${nod.map(x=>`<div class="ev p${x.prio}" data-act="open" data-id="${esc(x.id)}" draggable="true">${esc(x.title)}</div>`).join('')}</div>`:''}
   </aside></div>`;
 }
+function calShift(sel){calSel=sel;const d=new Date(sel+'T00:00');calY=d.getFullYear();calM=d.getMonth();renderCal()}
+document.addEventListener('touchstart',e=>{const c=e.target.closest&&e.target.closest('#mcal');calTouch=c&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+document.addEventListener('touchend',e=>{
+ if(!calTouch||view!=='calendar')return;const tc=e.changedTouches[0],dx=tc.clientX-calTouch.x,dy=tc.clientY-calTouch.y;calTouch=null;
+ if(Math.abs(dy)>40&&Math.abs(dy)>Math.abs(dx)){if((dy>0)!==calExp){calExp=dy>0;renderCal()}}
+ else if(Math.abs(dx)>50){if(calExp){const d=new Date(calSel+'T00:00');calShift(iso(new Date(d.getFullYear(),d.getMonth()+(dx<0?1:-1),1)))}else calShift(addDays(calSel,dx<0?7:-7))}
+},{passive:true});
+matchMedia('(max-width:760px)').addEventListener('change',()=>{if(view==='calendar')renderCal()});
 
 /* ---------- pomodoro ---------- */
 const MODES={focus:'Фокус',short:'Короткий перерыв',long:'Длинный перерыв'};
@@ -645,6 +694,8 @@ const A={
  dellist:(el,id,e)=>{e.stopPropagation();const lid=el.dataset.l;S.tasks.forEach(x=>{if(x.listId===lid)x.listId='inbox'});S.lists=S.lists.filter(l=>l.id!==lid);if(sel===lid)sel='inbox';save();render();toast('Список удалён, задачи перенесены во «Входящие»')},
  wipe:()=>{lastDel=null;lastWipe=JSON.parse(JSON.stringify(S));S.tasks=[];S.sample=false;S.timer.taskId=null;save();closeDrawer();render();toast('Примеры удалены',true)},
  calMove:el=>{calM+=+el.dataset.n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal()},
+ calExp:()=>{calExp=!calExp;renderCal()},
+ dayCat:el=>{dayCat=dayCat===el.dataset.l?null:el.dataset.l;document.querySelectorAll('#dayCats .cchip').forEach(b=>{const on=b.dataset.l===dayCat;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});const i=$('#dayIn');if(i&&!isMob())i.focus()},
  calToday:()=>{const d=new Date();calY=d.getFullYear();calM=d.getMonth();calSel=today();renderCal()},
  day:el=>{calSel=el.dataset.d;const d=new Date(calSel+'T00:00');if(d.getMonth()!==calM){calM=d.getMonth();calY=d.getFullYear()}renderCal()},
  stMove:el=>{stM+=+el.dataset.n;if(stM<0){stM=11;stY--}if(stM>11){stM=0;stY++}renderStats()},
@@ -673,7 +724,7 @@ document.addEventListener('submit',e=>{
  if(f.id==='qa'){const inp=$('#qaIn'),dt=$('#qaDate').value;
   const def={date:dt||(sel==='today'||sel==='week'?today():null),listId:S.lists.some(l=>l.id===sel)?sel:'inbox'};
   if(addTask(inp.value,def)){inp.value='';$('#qaDate').value='';preview();renderNav();renderList()}}
- if(f.id==='dayAdd'){if(addTask($('#dayIn').value,{date:calSel})){renderNav();renderCal();$('#dayIn').focus()}}
+ if(f.id==='dayAdd'){const v=$('#dayIn').value;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox'})){renderNav();renderCal();$('#dayIn').focus()}}
  if(f.id==='newList'){const n=f.n.value.trim();if(n){const l={id:uid(),name:n,color:COLORS[S.lists.length%COLORS.length]};S.lists.push(l);sel=l.id;save();go('tasks')}}
  if(f.id==='subAdd'){const v=f.s.value.trim();if(v){T(openId).sub.push({id:uid(),t:v,d:false});save();renderDrawer();refresh();$('#subAdd input').focus()}}
 });
