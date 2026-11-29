@@ -132,7 +132,7 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .cyc{display:flex;gap:6px}.cyc i{width:10px;height:10px;border-radius:50%;background:var(--line)}.cyc i.f{background:var(--fc)}
 .ftask{width:100%;max-width:360px}.ftask select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px;font-size:16px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.st{background:var(--panel);border-radius:14px;padding:14px}.st b{display:block;font:700 28px Unbounded,sans-serif}.st span{font-size:13px;color:var(--mute)}
+.st{background:var(--panel);border-radius:14px;padding:12px 14px}.st b{display:block;font:600 20px/1.25 Manrope,sans-serif}.st span{font-size:13px;color:var(--mute)}
 .bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:130px;margin-top:10px}
 .bars div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:12px;color:var(--mute)}
 .bars i{width:100%;max-width:30px;background:var(--btn);border-radius:6px 6px 2px 2px;min-height:3px;opacity:.85}
@@ -232,6 +232,21 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .chip.rpt{color:light-dark(#3f6f7e,#9cc4d1);background:color-mix(in srgb,var(--lagune) 14%,var(--card))}
 .ev.virt{opacity:.65;background:transparent;border:1px dashed var(--line);border-left:3px dashed var(--hl,var(--p0))}
 .task.virt{opacity:.75}.task.virt .rp{width:22px;height:22px;flex:none;display:grid;place-items:center;color:var(--lagune);font-size:16px;margin-top:1px}
+.focus .card h2,.setd summary h2{font:600 15px/1.3 Manrope,sans-serif;color:var(--ink)}
+.cycw{display:flex;flex-direction:column;align-items:center;gap:6px}.cycw small{font-size:12px;color:var(--mute)}
+.logc{display:flex;flex-direction:column}.logc .logs{overflow-y:auto;min-height:0;flex:1;margin-right:-8px;padding-right:8px;overscroll-behavior:contain}
+.flog .lab b{font-weight:600}
+.flog .ent[data-act]{cursor:pointer}.flog .ent[data-act]:hover{background:color-mix(in srgb,var(--c) 22%,var(--card))}
+.flog .ed{opacity:0;margin-left:4px}.flog .ent:hover .ed,.flog .ent:focus .ed{opacity:.7}
+.flog .note2{grid-column:1/-1;font-size:14px;color:var(--ink);opacity:.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.sedit{display:flex!important;flex-direction:column;gap:8px}
+.sedit label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+.sedit input,.sedit textarea{border:1.5px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;font-size:15px;width:100%;margin:0;min-height:0}
+.sedit textarea{resize:vertical}.sedit .sm input{width:110px}
+.setd summary{list-style:none;display:flex;align-items:center;justify-content:space-between;cursor:pointer;min-height:28px}
+.setd summary::-webkit-details-marker{display:none}.setd .chev{color:var(--mute);transition:transform .2s}.setd[open] .chev{transform:rotate(90deg)}
+.setd .sets{margin-top:10px}
+@media(max-width:760px){.logc{max-height:70vh}}
 .tabbar{display:none}
 main.full{max-width:none}
 @media(min-width:761px){
@@ -526,7 +541,7 @@ $('#tundo').onclick=()=>{
  save();$('#toast').classList.remove('on');render();
 };
 function toggleTask(id){
- const x=T(id);if(!x)return;
+ const x=T(id);if(!x)return;if(!x.done)ding();
  if(!x.done&&x.rep&&x.date){
   const nx=nextDate(x.rep,x.date),now=Date.now();
   S.tasks.push(Object.assign({},x,{id:uid(),done:true,doneAt:now,rep:null,pomos:0,sub:x.sub.map(s=>Object.assign({},s)),created:now}));
@@ -616,6 +631,7 @@ const MODES={focus:'Фокус',short:'Короткий перерыв',long:'Д
 const dur=m=>S.settings[m]*60;
 let ac=null,lastTray='';
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}}
+function ding(){audio();if(!ac)return;try{const t0=ac.currentTime;[[1318.5,0],[1760,.09]].forEach(([f,o])=>{const os=ac.createOscillator(),g=ac.createGain(),t=t0+o;os.type='sine';os.frequency.value=f;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.45);os.start(t);os.stop(t+.5)})}catch(e){}}
 function beep(){audio();if(!ac)return;try{[0,.35,.7].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+o;os.frequency.value=880;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.28);os.start(t);os.stop(t+.3)})}catch(e){}}
 function setMode(m){const tm=S.timer;tm.mode=m;tm.running=false;tm.left=dur(m);save();if(view==='focus')renderFocus();tickUI()}
 function start(){audio();const tm=S.timer;if(tm.running){tm.left=Math.max(0,Math.ceil((tm.endAt-Date.now())/1000));tm.running=false}else{if(tm.left<=0)tm.left=dur(tm.mode);tm.endAt=Date.now()+tm.left*1000;tm.running=true}save();tickUI()}
@@ -652,7 +668,7 @@ function renderFocus(){
   <div class="ring"><svg viewBox="0 0 320 320"><circle cx="160" cy="160" r="140" fill="none" stroke="var(--line)" stroke-width="14"/>
    <circle id="arc" cx="160" cy="160" r="140" fill="none" stroke="var(--fc)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="0"/></svg>
    <div class="tx"><div class="big" id="big">00:00</div><div class="lbl">${MODES[tm.mode]}</div></div></div>
-  <div class="cyc" title="До длинного перерыва">${[...Array(st.every)].map((_,i)=>`<i class="${i<inCycle?'f':''}"></i>`).join('')}</div>
+  <div class="cycw"><div class="cyc" aria-hidden="true">${[...Array(st.every)].map((_,i)=>`<i class="${i<inCycle?'f':''}"></i>`).join('')}</div><small>${inCycle} из ${st.every} помидоров до длинного перерыва</small></div>
   <div class="ctl"><button class="ib" data-act="reset" title="Сбросить" aria-label="Сбросить">↺</button><button class="btn" id="go" data-act="start">Старт</button><button class="ib" data-act="skip" title="Пропустить" aria-label="Пропустить">⏭</button></div>
   <div class="ftask"><label for="flabel">Над чем работаете</label>
    <input id="flabel" list="fsug" value="${esc(tm.label||'')}" placeholder="Например: Трейдинг 1, Учёба, Сербский" autocomplete="off">
@@ -664,17 +680,26 @@ function renderFocus(){
   <div class="stats"><div class="st"><b>${todayS.length}</b><span>помидоров сегодня</span></div><div class="st"><b>${Math.floor(mins/60)}ч ${mins%60}м</b><span>фокуса сегодня</span></div></div>
   <div class="card"><h2>Минуты фокуса за 7 дней · ${Math.floor(week/60)}ч ${week%60}м</h2>
    <div class="bars">${days.map(d=>`<div class="${d.k===t?'t':''}"><span>${d.m||''}</span><i style="height:${(d.m/max*100).toFixed(0)}%"></i>${WD[(new Date(d.k+'T00:00').getDay()+6)%7]}</div>`).join('')}</div></div>
-  <div class="card"><h2>Запись концентрации</h2>${logHTML()}</div>
+  <div class="card logc" id="logCard"><h2>Запись концентрации</h2><div class="logs">${logHTML()}</div></div>
   <div class="card" hidden><h2>Сессии сегодня</h2>${todayS.length?`<ul class="log">${todayS.slice().reverse().map(s=>{const d=new Date(s.at),x=T(s.taskId);return `<li><time>${pad(d.getHours())}:${pad(d.getMinutes())}</time><span>${s.mins} мин${x?' · '+esc(x.title):''}</span></li>`}).join('')}</ul>`:'<p style="color:var(--mute);margin:6px 0 0">Ещё не было — нажмите «Старт».</p>'}</div>
-  <div class="card"><h2>Настройки</h2><div class="sets">
+  <details class="card setd" id="setD"${setOpen?' open':''}><summary><h2>Настройки фокуса</h2><span class="chev" aria-hidden="true">›</span></summary><div class="sets">
    <label>Фокус, мин<input type="number" min="1" max="180" data-set="focus" value="${st.focus}"></label>
    <label>Короткий перерыв<input type="number" min="1" max="60" data-set="short" value="${st.short}"></label>
    <label>Длинный перерыв<input type="number" min="1" max="90" data-set="long" value="${st.long}"></label>
    <label>Длинный каждые N<input type="number" min="2" max="10" data-set="every" value="${st.every}"></label>
-   <label class="ck"><input type="checkbox" data-set="auto"${st.auto?' checked':''}> Автоматически запускать следующий этап</label></div></div>
+   <label class="ck"><input type="checkbox" data-set="auto"${st.auto?' checked':''}> Автоматически запускать следующий этап</label></div></details>
  </section></div>`;
  paintFocus();tickUI();
+ const sd=$('#setD');if(sd)sd.addEventListener('toggle',()=>{setOpen=sd.open;fitLog()});
+ fitLog();
 }
+function fitLog(){
+ const c=$('#logCard');if(!c)return;
+ if(isMob()){c.style.maxHeight='';return}
+ const sd=$('#setD'),extra=sd&&!sd.open?sd.offsetHeight+14:0;
+ c.style.maxHeight=Math.max(260,innerHeight-c.getBoundingClientRect().top-extra-24)+'px';
+}
+addEventListener('resize',()=>{if(view==='focus')fitLog()});
 
 function focusCat(){const tm=S.timer,t=T(tm.taskId);return catOf(tm.label)||(t&&t.listId!=='inbox'?t.listId:null)||(t?catOf(t.title):null)}
 function paintFocus(){
@@ -682,14 +707,22 @@ function paintFocus(){
  box.style.setProperty('--fc',col);
  const f=$('#fcat');if(f)f.innerHTML=c?`<i style="background:${esc(catColor(c))}"></i>Сфера: <b style="color:${esc(catColor(c))}">${esc(catName(c))}</b>`:'Сфера определится по словам: трейдинг, учёба, сербский, блог, личное';
 }
+let editSid=null,setOpen=false;
 function logHTML(){
- const list=S.sessions.slice().sort((a,b)=>b.at-a.at).slice(0,40);
+ const list=S.sessions.slice().sort((a,b)=>b.at-a.at).slice(0,300);
  if(!list.length)return '<p style="color:var(--mute);margin:6px 0 0">Пока пусто — нажмите «Старт».</p>';
  let out='',last='';
  for(const s of list){
   const e=new Date(s.at),b=new Date(s.at-(+s.mins||0)*6e4),k=iso(e),x=T(s.taskId),col=catColor(s.cat)||'var(--p0)';
   if(k!==last){out+=(last?'</ul>':'')+`<div class="grp">${k===today()?'Сегодня':fmtDate(k)}</div><ul class="log flog">`;last=k}
-  out+=`<li style="--c:${esc(col)}"><i class="dot"></i><div class="ent"><time>${pad(b.getHours())}:${pad(b.getMinutes())} – ${pad(e.getHours())}:${pad(e.getMinutes())}</time><span class="dur">${s.mins} мин</span><div class="lab"><b>${esc(s.label||(s.cat?catName(s.cat):'Фокус'))}</b>${x?`<span>${esc(x.title)}</span>`:''}</div></div></li>`;
+  if(!s.id)s.id=uid();
+  const tr=`${pad(b.getHours())}:${pad(b.getMinutes())} – ${pad(e.getHours())}:${pad(e.getMinutes())}`;
+  if(s.id===editSid)out+=`<li style="--c:${esc(col)}"><i class="dot"></i><form class="ent sedit" id="sesForm" data-sid="${esc(s.id)}"><time>${tr}</time>
+   <label>Название<input name="label" value="${esc(s.label||'')}" placeholder="Например: Сербский 1" autocomplete="off"></label>
+   <label>Заметка<textarea name="note" rows="3" placeholder="Что сделали, замечания">${esc(s.note||'')}</textarea></label>
+   <label class="sm">Минут<input name="mins" type="number" min="1" max="600" value="${+s.mins||0}"></label>
+   <div class="mrow"><button class="btn" type="submit">Сохранить</button><button type="button" class="btn ghost" data-act="sesCancel">Отмена</button><span style="flex:1"></span><button type="button" class="lnk danger" data-act="sesDel" data-sid="${esc(s.id)}">Удалить</button></div></form></li>`;
+  else out+=`<li style="--c:${esc(col)}"><i class="dot"></i><div class="ent" data-act="sesEdit" data-sid="${esc(s.id)}" role="button" tabindex="0" title="Нажмите, чтобы изменить или добавить заметку"><time>${tr}</time><span class="dur">${s.mins} мин <span class="ed" aria-hidden="true">✎</span></span><div class="lab"><b>${esc(s.label||(s.cat?catName(s.cat):'Фокус'))}</b>${x?`<span>${esc(x.title)}</span>`:''}</div>${s.note?`<div class="note2">${esc(s.note)}</div>`:''}</div></li>`;
  }
  return out+'</ul>';
 }
@@ -781,6 +814,9 @@ const A={
  stYear:el=>{stY+=+el.dataset.n;renderStats()},
  stMonth:el=>{stM=+el.dataset.m;renderStats()},
  stNow:()=>{stY=new Date().getFullYear();stM=new Date().getMonth();renderStats()},
+ sesEdit:el=>{editSid=el.dataset.sid;renderFocus();setTimeout(()=>{const t=$('#sesForm textarea');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},30)},
+ sesCancel:()=>{editSid=null;renderFocus()},
+ sesDel:el=>{if(!el.dataset.ok){el.dataset.ok='1';el.textContent='Точно удалить?';return}S.sessions=S.sessions.filter(z=>z.id!==el.dataset.sid);editSid=null;save();renderFocus();toast('Сессия удалена')},
  mode:el=>setMode(el.dataset.m),
  start:()=>start(),
  reset:()=>{S.timer.running=false;S.timer.left=dur(S.timer.mode);save();tickUI()},
@@ -804,6 +840,7 @@ document.addEventListener('submit',e=>{
   const def={date:dt||(sel==='today'||sel==='week'?today():null),listId:S.lists.some(l=>l.id===sel)?sel:'inbox'};
   if(addTask(inp.value,def)){inp.value='';$('#qaDate').value='';preview();renderNav();renderList()}}
  if(f.id==='dayAdd'){const v=$('#dayIn').value,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(calSel)]):[],until:null}:null;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};renderNav();renderCal();$('#dayIn').focus()}}
+ if(f.id==='sesForm'){const s=S.sessions.find(z=>z.id===f.dataset.sid);if(s){const lab=f.elements.label.value.trim();if(lab!==(s.label||'')){s.label=lab;s.cat=catOf(lab)||s.cat}s.note=f.elements.note.value.trim();const m=Math.round(+f.elements.mins.value);if(m>=1)s.mins=Math.min(600,m)}editSid=null;save();renderFocus();toast('Сохранено')}
  if(f.id==='newList'){const n=f.n.value.trim();if(n){const l={id:uid(),name:n,color:COLORS[S.lists.length%COLORS.length]};S.lists.push(l);sel=l.id;save();go('tasks')}}
  if(f.id==='subAdd'){const v=f.s.value.trim();if(v){T(openId).sub.push({id:uid(),t:v,d:false});save();renderDrawer();refresh();$('#subAdd input').focus()}}
 });
@@ -856,7 +893,7 @@ function localRows(){
  const m={};
  S.lists.forEach((l,i)=>{m['lists:'+l.id]={t:'lists',row:{id:l.id,name:l.name,color:l.color,sort:i}}});
  S.tasks.forEach(x=>{m['tasks:'+x.id]={t:'tasks',row:taskRow(x)}});
- S.sessions.forEach(s=>{if(!s.id)s.id=uid();m['sessions:'+s.id]={t:'sessions',row:{id:s.id,ended_at:isoT(s.at),mins:+s.mins||0,task_id:s.taskId||null,label:String(s.label||''),cat:s.cat||null}}});
+ S.sessions.forEach(s=>{if(!s.id)s.id=uid();m['sessions:'+s.id]={t:'sessions',row:{id:s.id,ended_at:isoT(s.at),mins:+s.mins||0,task_id:s.taskId||null,label:String(s.label||''),cat:s.cat||null,note:String(s.note||'')}}});
  for(const[d,v]of Object.entries(S.log||{}))m['work_log:'+d]={t:'work_log',row:{day:d,minutes:+v||0}};
  m['settings:me']={t:'settings',row:{data:S.settings}};
  return m;
@@ -902,7 +939,7 @@ function applyRow(t,r,local,snap){
  let row;
  if(t==='lists'){let l=S.lists.find(l=>l.id===r.id);if(!l){l={id:r.id};S.lists.push(l)}Object.assign(l,{name:r.name,color:r.color,_s:+r.sort||0});row={id:l.id,name:l.name,color:l.color,sort:S.lists.indexOf(l)}}
  else if(t==='tasks'){const x=fromTask(r),i=S.tasks.findIndex(y=>y.id===r.id);if(i<0)S.tasks.push(x);else S.tasks[i]=x;row=taskRow(x)}
- else if(t==='sessions'){const s={id:r.id,at:Date.parse(r.ended_at),mins:+r.mins||0,taskId:r.task_id||null,label:r.label||'',cat:r.cat||null},i=S.sessions.findIndex(y=>y.id===r.id);if(i<0)S.sessions.push(s);else S.sessions[i]=s;row={id:s.id,ended_at:isoT(s.at),mins:s.mins,task_id:s.taskId,label:s.label,cat:s.cat}}
+ else if(t==='sessions'){const s={id:r.id,at:Date.parse(r.ended_at),mins:+r.mins||0,taskId:r.task_id||null,label:r.label||'',cat:r.cat||null,note:r.note||''},i=S.sessions.findIndex(y=>y.id===r.id);if(i<0)S.sessions.push(s);else S.sessions[i]=s;row={id:s.id,ended_at:isoT(s.at),mins:s.mins,task_id:s.taskId,label:s.label,cat:s.cat,note:s.note}}
  else if(t==='work_log'){S.log=S.log||{};S.log[r.day]=+r.minutes||0;row={day:r.day,minutes:S.log[r.day]}}
  else {S.settings=Object.assign({},S.settings,r.data||{});row={data:S.settings}}
  const h=H(row);snap[key]=h;
