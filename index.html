@@ -233,6 +233,15 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .ev.virt{opacity:.65;background:transparent;border:1px dashed var(--line);border-left:3px dashed var(--hl,var(--p0))}
 .task.virt{opacity:.75}.task.virt .rp{width:22px;height:22px;flex:none;display:grid;place-items:center;color:var(--lagune);font-size:16px;margin-top:1px}
 .tabbar{display:none}
+main.full{max-width:none}
+@media(min-width:761px){
+ main.full .grid{grid-template-rows:repeat(6,minmax(0,1fr))}
+ main.full .cell{min-height:0;overflow:hidden;padding:clamp(3px,.4vw,6px)}
+ main.full .ev{font-size:clamp(11px,.72vw,13px);padding:clamp(1px,.2vw,3px) 6px;flex:none}
+ main.full .dn2{font-size:clamp(12px,.8vw,14px)}
+ main.full .more{flex:none}
+}
+@media(min-width:981px){main.full .cal{grid-template-columns:minmax(0,1fr) clamp(250px,22vw,380px)}main.full .side{max-height:calc(100vh - 140px);overflow-y:auto}}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:50;transition:transform .2s,visibility .2s;visibility:hidden;font-size:15px;max-width:92vw}
 #toast.on{transform:translate(-50%,0);visibility:visible}#toast button{color:var(--peach);font-weight:700}
 @media(max-width:980px){.cal,.focus{grid-template-columns:minmax(0,1fr)}}
@@ -566,8 +575,8 @@ function renderCal(){
  for(let i=0;i<42;i++){
   const d=new Date(calY,calM,1-off+i),k=iso(d),list=(map[k]||[]).slice().sort((a,b)=>a.done-b.done||b.prio-a.prio);
   cells+=`<div class="cell${d.getMonth()!==calM?' out':''}${k===t?' now':''}${k===calSel?' sel':''}" data-act="day" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()} ${MONG[d.getMonth()]}">
-   <span class="dn2">${d.getDate()}</span>${list.slice(0,3).map(x=>`<div class="ev p${x.prio}${x.done?' done':''}${x._v?' virt':''}" data-act="open" data-id="${esc(x.id)}" draggable="${x._v?'false':'true'}" style="--hl:${esc(L(x.listId).color)}">${x._v?'↻ ':''}${esc(x.title)}</div>`).join('')}
-   ${list.length>3?`<span class="more">ещё ${list.length-3}</span>`:''}<span class="dots">${list.filter(x=>!x.done).slice(0,4).map(()=>'<i></i>').join('')}</span></div>`;
+   <span class="dn2">${d.getDate()}</span>${list.map(x=>`<div class="ev p${x.prio}${x.done?' done':''}${x._v?' virt':''}" data-act="open" data-id="${esc(x.id)}" draggable="${x._v?'false':'true'}" style="--hl:${esc(L(x.listId).color)}">${x._v?'↻ ':''}${esc(x.title)}</div>`).join('')}
+   <span class="more"></span><span class="dots">${list.filter(x=>!x.done).slice(0,4).map(()=>'<i></i>').join('')}</span></div>`;
  }
  const nod=S.tasks.filter(x=>!x.date&&!x.done);
  $('#main').innerHTML=`<div class="head"><h1>${MONN[calM]} ${calY}</h1><div class="sp"></div>
@@ -577,7 +586,22 @@ function renderCal(){
   <aside class="side">${dayPanel(map)}
    ${nod.length?`<div class="grp">Без даты — перетащите в календарь</div><div class="nodate">${nod.map(x=>`<div class="ev p${x.prio}" data-act="open" data-id="${esc(x.id)}" draggable="true">${esc(x.title)}</div>`).join('')}</div>`:''}
   </aside></div>`;
+ fitCal();
 }
+function fitCal(){
+ const g=$('#main .grid');if(!g)return;
+ const top=g.getBoundingClientRect().top,note=g.parentElement.querySelector('p'),nh=note?note.offsetHeight+16:0;
+ g.style.height=Math.max(380,innerHeight-top-nh-24)+'px';
+ for(const c of g.querySelectorAll('.cell')){
+  const evs=[...c.querySelectorAll('.ev')],more=c.querySelector('.more');evs.forEach(e=>e.style.display='');if(more)more.textContent='';
+  if(!evs.length)continue;
+  const lim=c.getBoundingClientRect().bottom-(more?16:4);let hid=0;
+  for(const e of evs)if(e.getBoundingClientRect().bottom>lim){e.style.display='none';hid++}
+  if(hid&&more){const vis=evs.filter(e=>e.style.display!=='none');if(vis.length&&vis[vis.length-1].getBoundingClientRect().bottom>c.getBoundingClientRect().bottom-18){vis[vis.length-1].style.display='none';hid++}more.textContent='ещё '+hid}
+ }
+}
+let fitT=null;addEventListener('resize',()=>{if(view!=='calendar'||isMob())return;clearTimeout(fitT);fitT=setTimeout(fitCal,60)});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==='calendar'&&!isMob())fitCal()});
 function calShift(sel){calSel=sel;const d=new Date(sel+'T00:00');calY=d.getFullYear();calM=d.getMonth();renderCal()}
 document.addEventListener('touchstart',e=>{const c=e.target.closest&&e.target.closest('#mcal');calTouch=c&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 document.addEventListener('touchend',e=>{
@@ -727,7 +751,7 @@ function renderStats(){
 }
 
 /* ---------- routing / render ---------- */
-function render(){renderNav();({tasks:renderTasks,calendar:renderCal,focus:renderFocus,stats:renderStats})[view]()}
+function render(){$('#main').classList.toggle('full',view==='calendar');renderNav();({tasks:renderTasks,calendar:renderCal,focus:renderFocus,stats:renderStats})[view]()}
 function refresh(){renderNav();if(view==='tasks')renderList();else if(view==='calendar')renderCal();else if(view==='focus')renderFocus();else renderStats()}
 function go(v){view=v;if(location.hash.slice(1)!==v)location.hash=v;render();window.scrollTo(0,0)}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['tasks','calendar','focus','stats'].includes(h)&&h!==view){view=h;render()}});
