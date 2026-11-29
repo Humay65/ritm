@@ -247,6 +247,9 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .setd summary::-webkit-details-marker{display:none}.setd .chev{color:var(--mute);transition:transform .2s}.setd[open] .chev{transform:rotate(90deg)}
 .setd .sets{margin-top:10px}
 @media(max-width:760px){.logc{max-height:70vh}}
+.rset .sets{grid-template-columns:1fr 1fr;gap:8px;font-size:12px;padding:2px 10px 10px;margin:0}
+.rset .sets input[type=number]{padding:6px 8px;font-size:15px}.rset .sets .ck{font-size:12px}
+@media(min-width:761px){.setd{display:none}}
 .tabbar{display:none}
 main.full{max-width:none}
 @media(min-width:761px){
@@ -311,6 +314,7 @@ const ICON={
  tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="m8 12 3 3 5-6"/></svg>',
  calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
  focus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
  stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
  cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/></svg>',
  play:'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
@@ -468,6 +472,7 @@ function renderNav(){
   <div class="sec">Списки</div>${S.lists.map(l=>`<button class="nb${view==='tasks'&&sel===l.id?' on':''}" data-act="sel" data-s="${esc(l.id)}"><span class="dot" style="background:${esc(l.color)}"></span>${esc(l.name)}<span class="c">${count(l.id)||''}</span>${l.id==='inbox'?'':`<span class="x" data-act="dellist" data-l="${esc(l.id)}" title="Удалить список">×</span>`}</button>`).join('')}
   <form id="newList"><input name="n" placeholder="+ Новый список" maxlength="40" aria-label="Новый список"></form>
   <div class="sec">Статистика</div><button class="nb${view==='stats'?' on':''}" data-act="view" data-v="stats">${ICON.stats}Часы работы<span class="c">${(m=>m?Math.floor(m/60)+':'+pad(m%60):'')(sum(pomoByDay(),weekKeys(today())).m)}</span></button>
+  <button class="nb" data-act="railSet" aria-expanded="${railSet}">${ICON.gear}Настройки фокуса<span class="c">${railSet?'▾':'›'}</span></button>${railSet?`<div class="rset">${setsHTML()}</div>`:''}
   ${acctHTML()}${S.sample?'<div class="note">Задачи — примеры для старта. <button data-act="wipe">Очистить всё</button></div>':''}`;
  $('#tabbar').innerHTML=['tasks','calendar','focus','stats'].map(k=>`<button class="${view===k?'on':''}" data-act="view" data-v="${k}">${ICON[k]}${{tasks:'Задачи',calendar:'Календарь',focus:'Фокус',stats:'Часы'}[k]}</button>`).join('');
 {const ma=$('.macct');if(ma)ma.innerHTML=acctHTML()}D&&D.badge(count('today'));if(!D&&('setAppBadge' in navigator)){try{const n=count('today');(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}}
@@ -682,12 +687,7 @@ function renderFocus(){
    <div class="bars">${days.map(d=>`<div class="${d.k===t?'t':''}"><span>${d.m||''}</span><i style="height:${(d.m/max*100).toFixed(0)}%"></i>${WD[(new Date(d.k+'T00:00').getDay()+6)%7]}</div>`).join('')}</div></div>
   <div class="card logc" id="logCard"><h2>Запись концентрации</h2><div class="logs">${logHTML()}</div></div>
   <div class="card" hidden><h2>Сессии сегодня</h2>${todayS.length?`<ul class="log">${todayS.slice().reverse().map(s=>{const d=new Date(s.at),x=T(s.taskId);return `<li><time>${pad(d.getHours())}:${pad(d.getMinutes())}</time><span>${s.mins} мин${x?' · '+esc(x.title):''}</span></li>`}).join('')}</ul>`:'<p style="color:var(--mute);margin:6px 0 0">Ещё не было — нажмите «Старт».</p>'}</div>
-  <details class="card setd" id="setD"${setOpen?' open':''}><summary><h2>Настройки фокуса</h2><span class="chev" aria-hidden="true">›</span></summary><div class="sets">
-   <label>Фокус, мин<input type="number" min="1" max="180" data-set="focus" value="${st.focus}"></label>
-   <label>Короткий перерыв<input type="number" min="1" max="60" data-set="short" value="${st.short}"></label>
-   <label>Длинный перерыв<input type="number" min="1" max="90" data-set="long" value="${st.long}"></label>
-   <label>Длинный каждые N<input type="number" min="2" max="10" data-set="every" value="${st.every}"></label>
-   <label class="ck"><input type="checkbox" data-set="auto"${st.auto?' checked':''}> Автоматически запускать следующий этап</label></div></details>
+  <details class="card setd" id="setD"${setOpen?' open':''}><summary><h2>Настройки фокуса</h2><span class="chev" aria-hidden="true">›</span></summary>${setsHTML()}</details>
  </section></div>`;
  paintFocus();tickUI();
  const sd=$('#setD');if(sd)sd.addEventListener('toggle',()=>{setOpen=sd.open;fitLog()});
@@ -695,9 +695,8 @@ function renderFocus(){
 }
 function fitLog(){
  const c=$('#logCard');if(!c)return;
- if(isMob()){c.style.maxHeight='';return}
- const sd=$('#setD'),extra=sd&&!sd.open?sd.offsetHeight+14:0;
- c.style.maxHeight=Math.max(260,innerHeight-c.getBoundingClientRect().top-extra-24)+'px';
+ if(isMob()){c.style.height='';return}
+ c.style.maxHeight='';c.style.height=Math.max(300,innerHeight-c.getBoundingClientRect().top-24)+'px';
 }
 addEventListener('resize',()=>{if(view==='focus')fitLog()});
 
@@ -707,7 +706,13 @@ function paintFocus(){
  box.style.setProperty('--fc',col);
  const f=$('#fcat');if(f)f.innerHTML=c?`<i style="background:${esc(catColor(c))}"></i>Сфера: <b style="color:${esc(catColor(c))}">${esc(catName(c))}</b>`:'Сфера определится по словам: трейдинг, учёба, сербский, блог, личное';
 }
-let editSid=null,setOpen=false;
+let editSid=null,setOpen=false,railSet=false;
+function setsHTML(){const st=S.settings;return `<div class="sets">
+   <label>Фокус, мин<input type="number" min="1" max="180" data-set="focus" value="${st.focus}"></label>
+   <label>Короткий перерыв<input type="number" min="1" max="60" data-set="short" value="${st.short}"></label>
+   <label>Длинный перерыв<input type="number" min="1" max="90" data-set="long" value="${st.long}"></label>
+   <label>Длинный каждые N<input type="number" min="2" max="10" data-set="every" value="${st.every}"></label>
+   <label class="ck"><input type="checkbox" data-set="auto"${st.auto?' checked':''}> Автоматически запускать следующий этап</label></div>`}
 function logHTML(){
  const list=S.sessions.slice().sort((a,b)=>b.at-a.at).slice(0,300);
  if(!list.length)return '<p style="color:var(--mute);margin:6px 0 0">Пока пусто — нажмите «Старт».</p>';
@@ -815,6 +820,7 @@ const A={
  stMonth:el=>{stM=+el.dataset.m;renderStats()},
  stNow:()=>{stY=new Date().getFullYear();stM=new Date().getMonth();renderStats()},
  sesEdit:el=>{editSid=el.dataset.sid;renderFocus();setTimeout(()=>{const t=$('#sesForm textarea');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},30)},
+ railSet:()=>{railSet=!railSet;renderNav()},
  sesCancel:()=>{editSid=null;renderFocus()},
  sesDel:el=>{if(!el.dataset.ok){el.dataset.ok='1';el.textContent='Точно удалить?';return}S.sessions=S.sessions.filter(z=>z.id!==el.dataset.sid);editSid=null;save();renderFocus();toast('Сессия удалена')},
  mode:el=>setMode(el.dataset.m),
@@ -852,7 +858,7 @@ function onField(e){
  if(el.id==='flabel'){S.timer.label=el.value;save();paintFocus();return}
  if(el.dataset.set){const k=el.dataset.set,st=S.settings;
   if(k==='auto')st.auto=el.checked;else{const v=Math.round(+el.value);if(!(v>=1))return;st[k]=Math.min(+el.max,v)}
-  if(!S.timer.running)S.timer.left=dur(S.timer.mode);save();tickUI();if(e.type==='change')renderFocus();return}
+  if(!S.timer.running)S.timer.left=dur(S.timer.mode);save();tickUI();if(e.type==='change'&&view==='focus'&&!el.closest('.rset'))renderFocus();return}
  const f=el.dataset.f,x=T(openId);if(!f||!x)return;
  if(f==='repf'){const v=el.value;if(!v)x.rep=null;else{if(!x.date)x.date=today();const keep=x.rep&&x.rep.f==='w'&&x.rep.days.length?x.rep.days:[wdOf(x.date)];x.rep={f:v,days:v==='w'?keep:[],until:x.rep?x.rep.until||null:null}}save();renderDrawer();refresh();return}
  if(f==='repu'){if(x.rep){x.rep.until=el.value||null;save();refresh()}return}
