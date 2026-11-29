@@ -223,6 +223,15 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .grab i{width:40px;height:4px;border-radius:4px;background:var(--p0)}
 .mday{background:var(--card);border-radius:20px;padding:16px 14px;margin-top:12px;border:1px solid var(--line)}
 .mday .qa{margin:12px 0 10px}.mday .task{padding:10px 2px}
+.reps{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-6px 0 14px}.rl{color:var(--lagune);font-size:16px;padding-right:2px}
+.rchip{padding:4px 11px;border-radius:20px;border:1.5px dashed var(--line);font-size:13px;min-height:34px;white-space:nowrap}
+.rchip.on{border-style:solid;border-color:var(--lagune);background:color-mix(in srgb,var(--lagune) 18%,var(--card));font-weight:700}
+.wdays{display:flex;gap:4px;flex-wrap:wrap;width:100%}
+.wdays button{width:40px;height:36px;border-radius:10px;background:var(--panel);font-size:13px;font-weight:600}
+.wdays button.on{background:var(--lagune);color:#fff}.fld .wdays button{width:36px}
+.chip.rpt{color:light-dark(#3f6f7e,#9cc4d1);background:color-mix(in srgb,var(--lagune) 14%,var(--card))}
+.ev.virt{opacity:.65;background:transparent;border:1px dashed var(--line);border-left:3px dashed var(--hl,var(--p0))}
+.task.virt{opacity:.75}.task.virt .rp{width:22px;height:22px;flex:none;display:grid;place-items:center;color:var(--lagune);font-size:16px;margin-top:1px}
 .tabbar{display:none}
 #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,150%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:50;transition:transform .2s,visibility .2s;visibility:hidden;font-size:15px;max-width:92vw}
 #toast.on{transform:translate(-50%,0);visibility:visible}#toast button{color:var(--peach);font-weight:700}
@@ -345,6 +354,24 @@ let calY=new Date().getFullYear(),calM=new Date().getMonth(),calSel=today();
 const T=id=>S.tasks.find(x=>x.id===id);
 const L=id=>S.lists.find(x=>x.id===id)||S.lists[0];
 
+/* ---------- repeating tasks ---------- */
+const WDS=['пн','вт','ср','чт','пт','сб','вс'];
+const wdOf=s=>(new Date(s+'T00:00').getDay()+6)%7;
+function nextDate(r,from){
+ const d=new Date(from+'T00:00');
+ if(r.f==='d'){d.setDate(d.getDate()+1);return iso(d)}
+ if(r.f==='w'){const days=r.days&&r.days.length?r.days:[(d.getDay()+6)%7];for(let i=1;i<=7;i++){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+i);if(days.includes((x.getDay()+6)%7))return iso(x)}}
+ if(r.f==='m'){const day=d.getDate(),x=new Date(d.getFullYear(),d.getMonth()+1,1);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return iso(x)}
+ d.setFullYear(d.getFullYear()+1);return iso(d);
+}
+function repLabel(r){if(!r)return '';if(r.f==='d')return 'каждый день';if(r.f==='w')return r.days&&r.days.length?'по '+r.days.slice().sort((a,b)=>a-b).map(i=>WDS[i]).join(', '):'каждую неделю';if(r.f==='m')return 'каждый месяц';return 'каждый год'}
+function occ(x,a,b){const out=[];if(!x.rep||!x.date||x.done)return out;let d=x.date;for(let i=0;i<500;i++){d=nextDate(x.rep,d);if(d>b||(x.rep.until&&d>x.rep.until))break;if(d>=a)out.push(d)}return out}
+function calMap(y,m){
+ const a=iso(new Date(y,m,-7)),b=iso(new Date(y,m+1,14)),map={};
+ S.tasks.forEach(x=>{if(x.date)(map[x.date]=map[x.date]||[]).push(x);for(const k of occ(x,a,b))(map[k]=map[k]||[]).push(Object.assign({},x,{_v:1,date:k}))});
+ return map;
+}
+
 /* ---------- quick-add parsing ---------- */
 function parse(raw){
  let s=' '+raw+' ',date=null,prio=0;const tags=[],t=today();
@@ -355,13 +382,21 @@ function parse(raw){
  rep(/\s(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?(?=\s)/,m=>{
   let y=m[3]?+m[3]:new Date().getFullYear();const d=new Date(y,+m[2]-1,+m[1]);
   if(d.getMonth()!==+m[2]-1)return; if(!m[3]&&iso(d)<t)d.setFullYear(y+1); date=iso(d)});
+ let rp=null;
+ rep(/\s(каждый день|ежедневно)(?=\s)/i,()=>rp={f:'d',days:[]});
+ rep(/\s(каждый месяц|ежемесячно)(?=\s)/i,()=>rp={f:'m',days:[]});
+ rep(/\s(каждый год|ежегодно)(?=\s)/i,()=>rp={f:'y',days:[]});
+ rep(/\s(?:каждый|каждую|каждое|по)\s+(понедельник(?:ам)?|вторник(?:ам)?|сред(?:у|ам)|четверг(?:ам)?|пятниц(?:у|ам)|суббот(?:у|ам)|воскресень(?:е|ям))(?=\s)/i,m=>{const w=m[1].toLowerCase();rp={f:'w',days:[['понедельник','вторник','сред','четверг','пятниц','суббот','воскресень'].findIndex(q=>w.startsWith(q))]}});
+ rep(/\s(каждую неделю|еженедельно)(?=\s)/i,()=>{rp=rp||{f:'w',days:[]}});
  rep(/\s!([123])(?=\s)/,m=>prio=4-+m[1]);
  s=s.replace(/\s#([\p{L}\d_-]+)/gu,(m,g)=>{tags.push(g);return ' '});
- return {title:s.replace(/\s+/g,' ').trim(),date,prio,tags};
+ return {title:s.replace(/\s+/g,' ').trim(),date,prio,tags,rep:rp};
 }
 function addTask(raw,def={}){
  const p=parse(raw);if(!p.title)return null;
- const t={id:uid(),title:p.title,notes:'',date:p.date??def.date??null,listId:def.listId||'inbox',prio:p.prio||def.prio||0,tags:p.tags,sub:[],done:false,doneAt:0,pomos:0,created:Date.now()};
+ const r=p.rep||def.rep||null;let date=p.date??def.date??null;
+ if(r){if(!date)date=today();if(r.f==='w'){if(!(r.days&&r.days.length))r.days=[wdOf(date)];if(!r.days.includes(wdOf(date)))date=nextDate(r,date)}r.until=r.until||null}
+ const t={id:uid(),title:p.title,notes:'',date,rep:r,listId:def.listId||'inbox',prio:p.prio||def.prio||0,tags:p.tags,sub:[],done:false,doneAt:0,pomos:0,created:Date.now()};
  S.tasks.push(t);save();return t;
 }
 
@@ -390,6 +425,7 @@ function row(x,opt={}){
   opt.showList&&x.listId!=='inbox'?`<span class="chip"><i style="width:7px;height:7px;border-radius:50%;background:${esc(l.color)}"></i>${esc(l.name)}</span>`:'',
   ...x.tags.map(g=>`<span class="chip">#${esc(g)}</span>`),
   st?`<span class="chip">☰ ${st}</span>`:'',
+  x.rep?`<span class="chip rpt">↻ ${esc(repLabel(x.rep))}</span>`:'',
   x.pomos?`<span class="chip">${ICON.tom}${x.pomos}</span>`:''
  ].join('');
  return `<li class="task p${x.prio}${x.done?' done':''}${x.id===openId?' open':''}" data-id="${esc(x.id)}" draggable="true" style="--hl:${esc(l.color)}">
@@ -456,6 +492,9 @@ function renderDrawer(){
   <button class="ib" data-act="focus" data-id="${esc(x.id)}" title="Начать фокус">${ICON.play}</button><button class="ib" data-act="close" aria-label="Закрыть">${ICON.x}</button></div>
   <input class="ti" id="dTitle" data-f="title" value="${esc(x.title)}" aria-label="Название">
   <div class="fld"><span>Дата</span><input type="date" data-f="date" value="${esc(x.date||'')}"></div>
+  <div class="fld"><span>Повтор</span><select data-f="repf">${[['','Не повторять'],['d','Каждый день'],['w','Каждую неделю'],['m','Каждый месяц'],['y','Каждый год']].map(([v,n])=>`<option value="${v}"${(x.rep?x.rep.f:'')===v?' selected':''}>${n}</option>`).join('')}</select></div>
+  ${x.rep&&x.rep.f==='w'?`<div class="fld"><span>По дням</span><div class="wdays">${WD.map((w,i)=>`<button class="${x.rep.days.includes(i)?'on':''}" data-act="repDay" data-i="${i}" aria-pressed="${x.rep.days.includes(i)}">${w}</button>`).join('')}</div></div>`:''}
+  ${x.rep?`<div class="fld"><span>Повторять до</span><input type="date" data-f="repu" value="${esc(x.rep.until||'')}" title="Пусто — бесконечно" aria-label="Повторять до (пусто — бесконечно)"></div>`:''}
   <div class="fld"><span>Список</span><select data-f="listId">${S.lists.map(l=>`<option value="${esc(l.id)}"${l.id===x.listId?' selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
   <div class="fld"><span>Приоритет</span><div class="seg">${[3,2,1,0].map(p=>`<button class="${x.prio===p?'on':''}" data-act="prio" data-p="${p}">${PR[p]}</button>`).join('')}</div></div>
   <div class="fld"><span>Теги</span><input data-f="tags" value="${esc(x.tags.join(', '))}" placeholder="через запятую"></div>
@@ -478,21 +517,34 @@ $('#tundo').onclick=()=>{
  save();$('#toast').classList.remove('on');render();
 };
 function toggleTask(id){
- const x=T(id);if(!x)return;x.done=!x.done;x.doneAt=x.done?Date.now():0;save();
+ const x=T(id);if(!x)return;
+ if(!x.done&&x.rep&&x.date){
+  const nx=nextDate(x.rep,x.date),now=Date.now();
+  S.tasks.push(Object.assign({},x,{id:uid(),done:true,doneAt:now,rep:null,pomos:0,sub:x.sub.map(s=>Object.assign({},s)),created:now}));
+  if(x.rep.until&&nx>x.rep.until){x.done=true;x.doneAt=now;toast('Выполнено — это был последний повтор')}
+  else{x.date=nx;x.sub=x.sub.map(s=>Object.assign({},s,{d:false}));toast('Выполнено. Следующий раз: '+fmtDate(nx).toLowerCase())}
+  save();if(openId===id)renderDrawer();refresh();return;
+ }x.done=!x.done;x.doneAt=x.done?Date.now():0;save();
  if(x.done)toast('Задача выполнена');
  if(openId===id)renderDrawer();refresh();
 }
 
 /* ---------- calendar ---------- */
-let calExp=false,dayCat=null,calTouch=null;
+let calExp=false,dayCat=null,calTouch=null,dayRep={f:'',days:[]};
+function repChips(){
+ const d=dayRep.f==='w'?(dayRep.days.length?dayRep.days:[wdOf(calSel)]):[];
+ return `<div class="reps" id="dayRep" role="group" aria-label="Повтор"><span class="rl" aria-hidden="true">↻</span>${[['','Без повтора'],['d','Каждый день'],['w','Каждую неделю'],['m','Каждый месяц']].map(([f,n])=>`<button type="button" class="rchip${dayRep.f===f?' on':''}" data-act="dayRep" data-r="${f}" aria-pressed="${dayRep.f===f}">${n}</button>`).join('')}
+ ${dayRep.f==='w'?`<div class="wdays">${WD.map((w,i)=>`<button type="button" class="${d.includes(i)?'on':''}" data-act="dayRepDay" data-i="${i}" aria-pressed="${d.includes(i)}">${w}</button>`).join('')}</div>`:''}</div>`;
+}
 const isMob=()=>matchMedia('(max-width:760px)').matches;
 function catChips(){return `<div class="cats" id="dayCats" role="group" aria-label="Сфера задачи">${S.lists.map(l=>`<button type="button" class="cchip${dayCat===l.id?' on':''}" data-act="dayCat" data-l="${esc(l.id)}" style="--cc:${esc(l.color)}" aria-pressed="${dayCat===l.id}"><i></i>${esc(l.name)}</button>`).join('')}</div>`}
 function dayPanel(map){
- const t=today(),sd=new Date(calSel+'T00:00'),all=map[calSel]||[],open=all.filter(x=>!x.done).sort((a,b)=>b.prio-a.prio),done=all.filter(x=>x.done);
+ const t=today(),sd=new Date(calSel+'T00:00'),all0=map[calSel]||[],virt=all0.filter(x=>x._v),all=all0.filter(x=>!x._v),open=all.filter(x=>!x.done).sort((a,b)=>b.prio-a.prio),done=all.filter(x=>x.done);
  const title=calSel===t?'Сегодня':calSel===addDays(t,1)?'Завтра':calSel===addDays(t,-1)?'Вчера':`${sd.getDate()} ${MONG[sd.getMonth()]}`;
  return `<h2>${title} <small>· ${calSel===t||calSel===addDays(t,1)||calSel===addDays(t,-1)?sd.getDate()+' '+MONG[sd.getMonth()]+', ':''}${WDF[sd.getDay()]}</small></h2>
-  <form class="qa" id="dayAdd"><input type="text" id="dayIn" autocomplete="off" placeholder="Задача на этот день" aria-label="Задача на этот день"><button class="btn" aria-label="Добавить">+</button></form>${catChips()}
-  ${open.length?`<ul class="tl">${open.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:'<p class="none">На этот день задач нет.</p>'}
+  <form class="qa" id="dayAdd"><input type="text" id="dayIn" autocomplete="off" placeholder="Задача на этот день" aria-label="Задача на этот день"><button class="btn" aria-label="Добавить">+</button></form>${catChips()}${repChips()}
+  ${open.length?`<ul class="tl">${open.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:virt.length?'':'<p class="none">На этот день задач нет.</p>'}
+  ${virt.length?`<div class="grp">Повторится в этот день</div><ul class="tl">${virt.map(x=>`<li class="task virt" data-id="${esc(x.id)}"><span class="rp" aria-hidden="true">↻</span><div class="tb" data-act="open"><div class="tt"><span>${esc(x.title)}</span></div><div class="meta"><span class="chip rpt">${esc(repLabel(x.rep))}</span><span class="chip"><i style="width:7px;height:7px;border-radius:50%;background:${esc(L(x.listId).color)}"></i>${esc(L(x.listId).name)}</span></div></div></li>`).join('')}</ul>`:''}
   ${done.length?`<div class="grp">Выполнено · ${done.length}</div><ul class="tl">${done.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:''}`;
 }
 function renderCalMob(map){
@@ -507,14 +559,14 @@ function renderCalMob(map){
   <section class="mday">${dayPanel(map)}</section>`;
 }
 function renderCal(){
- const map={};S.tasks.forEach(x=>{if(x.date)(map[x.date]=map[x.date]||[]).push(x)});
- if(isMob())return renderCalMob(map);
+ const mob=isMob(),sdm=new Date(calSel+'T00:00'),map=mob?calMap(sdm.getFullYear(),sdm.getMonth()):calMap(calY,calM);
+ if(mob)return renderCalMob(map);
  const t=today(),first=new Date(calY,calM,1),off=(first.getDay()+6)%7;
  let cells='';
  for(let i=0;i<42;i++){
   const d=new Date(calY,calM,1-off+i),k=iso(d),list=(map[k]||[]).slice().sort((a,b)=>a.done-b.done||b.prio-a.prio);
   cells+=`<div class="cell${d.getMonth()!==calM?' out':''}${k===t?' now':''}${k===calSel?' sel':''}" data-act="day" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()} ${MONG[d.getMonth()]}">
-   <span class="dn2">${d.getDate()}</span>${list.slice(0,3).map(x=>`<div class="ev p${x.prio}${x.done?' done':''}" data-act="open" data-id="${esc(x.id)}" draggable="true" style="--hl:${esc(L(x.listId).color)}">${esc(x.title)}</div>`).join('')}
+   <span class="dn2">${d.getDate()}</span>${list.slice(0,3).map(x=>`<div class="ev p${x.prio}${x.done?' done':''}${x._v?' virt':''}" data-act="open" data-id="${esc(x.id)}" draggable="${x._v?'false':'true'}" style="--hl:${esc(L(x.listId).color)}">${x._v?'↻ ':''}${esc(x.title)}</div>`).join('')}
    ${list.length>3?`<span class="more">ещё ${list.length-3}</span>`:''}<span class="dots">${list.filter(x=>!x.done).slice(0,4).map(()=>'<i></i>').join('')}</span></div>`;
  }
  const nod=S.tasks.filter(x=>!x.date&&!x.done);
@@ -695,6 +747,9 @@ const A={
  wipe:()=>{lastDel=null;lastWipe=JSON.parse(JSON.stringify(S));S.tasks=[];S.sample=false;S.timer.taskId=null;save();closeDrawer();render();toast('Примеры удалены',true)},
  calMove:el=>{calM+=+el.dataset.n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal()},
  calExp:()=>{calExp=!calExp;renderCal()},
+ dayRep:el=>{dayRep.f=el.dataset.r;if(dayRep.f==='w'&&!dayRep.days.length)dayRep.days=[wdOf(calSel)];const c=$('#dayRep');if(c)c.outerHTML=repChips()},
+ dayRepDay:el=>{const i=+el.dataset.i,d=dayRep.days,k=d.indexOf(i);if(k>=0){if(d.length>1)d.splice(k,1)}else d.push(i);d.sort((a,b)=>a-b);const c=$('#dayRep');if(c)c.outerHTML=repChips()},
+ repDay:el=>{const x=T(openId);if(!x||!x.rep)return;const i=+el.dataset.i,d=x.rep.days,k=d.indexOf(i);if(k>=0){if(d.length>1)d.splice(k,1)}else d.push(i);d.sort((a,b)=>a-b);if(x.date&&!d.includes(wdOf(x.date)))x.date=nextDate(x.rep,addDays(x.date,-1));save();renderDrawer();refresh()},
  dayCat:el=>{dayCat=dayCat===el.dataset.l?null:el.dataset.l;document.querySelectorAll('#dayCats .cchip').forEach(b=>{const on=b.dataset.l===dayCat;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});const i=$('#dayIn');if(i&&!isMob())i.focus()},
  calToday:()=>{const d=new Date();calY=d.getFullYear();calM=d.getMonth();calSel=today();renderCal()},
  day:el=>{calSel=el.dataset.d;const d=new Date(calSel+'T00:00');if(d.getMonth()!==calM){calM=d.getMonth();calY=d.getFullYear()}renderCal()},
@@ -724,7 +779,7 @@ document.addEventListener('submit',e=>{
  if(f.id==='qa'){const inp=$('#qaIn'),dt=$('#qaDate').value;
   const def={date:dt||(sel==='today'||sel==='week'?today():null),listId:S.lists.some(l=>l.id===sel)?sel:'inbox'};
   if(addTask(inp.value,def)){inp.value='';$('#qaDate').value='';preview();renderNav();renderList()}}
- if(f.id==='dayAdd'){const v=$('#dayIn').value;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox'})){renderNav();renderCal();$('#dayIn').focus()}}
+ if(f.id==='dayAdd'){const v=$('#dayIn').value,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(calSel)]):[],until:null}:null;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};renderNav();renderCal();$('#dayIn').focus()}}
  if(f.id==='newList'){const n=f.n.value.trim();if(n){const l={id:uid(),name:n,color:COLORS[S.lists.length%COLORS.length]};S.lists.push(l);sel=l.id;save();go('tasks')}}
  if(f.id==='subAdd'){const v=f.s.value.trim();if(v){T(openId).sub.push({id:uid(),t:v,d:false});save();renderDrawer();refresh();$('#subAdd input').focus()}}
 });
@@ -738,6 +793,8 @@ function onField(e){
   if(k==='auto')st.auto=el.checked;else{const v=Math.round(+el.value);if(!(v>=1))return;st[k]=Math.min(+el.max,v)}
   if(!S.timer.running)S.timer.left=dur(S.timer.mode);save();tickUI();if(e.type==='change')renderFocus();return}
  const f=el.dataset.f,x=T(openId);if(!f||!x)return;
+ if(f==='repf'){const v=el.value;if(!v)x.rep=null;else{if(!x.date)x.date=today();const keep=x.rep&&x.rep.f==='w'&&x.rep.days.length?x.rep.days:[wdOf(x.date)];x.rep={f:v,days:v==='w'?keep:[],until:x.rep?x.rep.until||null:null}}save();renderDrawer();refresh();return}
+ if(f==='repu'){if(x.rep){x.rep.until=el.value||null;save();refresh()}return}
  if(f==='tags')x.tags=el.value.split(',').map(s=>s.trim().replace(/^#/,'')).filter(Boolean);
  else if(f==='date')x.date=el.value||null;
  else if(f==='title'){if(!el.value.trim())return;x.title=el.value}
@@ -769,8 +826,8 @@ let preferRemote=false,sb=null,sbUser=null,pushT=null,pullT=null,pushing=false,p
 try{if(window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'ritm-auth'}})}catch(e){sb=null}
 if(!S.sync||typeof S.sync!=='object')S.sync={snap:{},cur:{},uid:null};
 const isoT=ms=>new Date(ms).toISOString();
-const taskRow=x=>({id:x.id,title:String(x.title||''),notes:String(x.notes||''),date:x.date||null,list_id:x.listId||'inbox',prio:+x.prio||0,tags:x.tags||[],sub:x.sub||[],done:!!x.done,done_at:x.doneAt?isoT(x.doneAt):null,pomos:+x.pomos||0,created_at:isoT(x.created||Date.now())});
-const fromTask=r=>({id:r.id,title:r.title||'',notes:r.notes||'',date:r.date||null,listId:r.list_id||'inbox',prio:+r.prio||0,tags:r.tags||[],sub:Array.isArray(r.sub)?r.sub:[],done:!!r.done,doneAt:r.done_at?Date.parse(r.done_at):0,pomos:+r.pomos||0,created:r.created_at?Date.parse(r.created_at):Date.now()});
+const taskRow=x=>({id:x.id,title:String(x.title||''),notes:String(x.notes||''),date:x.date||null,list_id:x.listId||'inbox',prio:+x.prio||0,tags:x.tags||[],sub:x.sub||[],done:!!x.done,done_at:x.doneAt?isoT(x.doneAt):null,pomos:+x.pomos||0,created_at:isoT(x.created||Date.now()),rep:x.rep||null});
+const fromTask=r=>({id:r.id,title:r.title||'',notes:r.notes||'',date:r.date||null,listId:r.list_id||'inbox',prio:+r.prio||0,tags:r.tags||[],sub:Array.isArray(r.sub)?r.sub:[],done:!!r.done,doneAt:r.done_at?Date.parse(r.done_at):0,pomos:+r.pomos||0,created:r.created_at?Date.parse(r.created_at):Date.now(),rep:r.rep||null});
 function localRows(){
  const m={};
  S.lists.forEach((l,i)=>{m['lists:'+l.id]={t:'lists',row:{id:l.id,name:l.name,color:l.color,sort:i}}});
