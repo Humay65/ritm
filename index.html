@@ -251,6 +251,17 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .rset .sets input[type=number]{padding:6px 8px;font-size:15px}.rset .sets .ck{font-size:12px}
 @media(min-width:761px){.setd{display:none}}
 .sd.out{background:transparent;border:1.5px dashed var(--line)}.sd.out .num,.sd.out b,.sd.out small{color:var(--p0)!important}.sd.out.has{background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.fab{position:fixed;right:20px;bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;background:var(--btn);color:var(--btnink);display:grid;place-items:center;box-shadow:0 8px 22px rgb(150 80 70 / .35);z-index:25}
+.fab svg{width:28px;height:28px}
+.sheetbg{position:fixed;inset:0;background:rgb(40 25 22 / .32);z-index:70}
+.sheetbg[hidden]{display:none}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-shadow:0 -10px 30px rgb(0 0 0 / .12);max-height:85vh;overflow-y:auto}
+.shgrab{display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 2px}
+.sheet textarea{border:0;outline:0;background:transparent;font-size:18px;resize:none;padding:6px 2px;margin:0;min-height:0;color:var(--ink)}
+.sheet .cats,.sheet .reps{margin:0}
+.shdate{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}.shdate input{border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 10px;font-size:16px}
+.free{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:34px 12px 20px;color:var(--mute)}.free svg{width:92px;height:92px;margin-bottom:6px}.free b{color:var(--ink);font-size:18px;font-weight:600}.free span{font-size:14px}
+@media(min-width:761px){.fab{display:none}}
 .tabbar{display:none}
 main.full{max-width:none}
 @media(min-width:761px){
@@ -568,12 +579,12 @@ function repChips(){
 }
 const isMob=()=>matchMedia('(max-width:760px)').matches;
 function catChips(){return `<div class="cats" id="dayCats" role="group" aria-label="Сфера задачи">${S.lists.map(l=>`<button type="button" class="cchip${dayCat===l.id?' on':''}" data-act="dayCat" data-l="${esc(l.id)}" style="--cc:${esc(l.color)}" aria-pressed="${dayCat===l.id}"><i></i>${esc(l.name)}</button>`).join('')}</div>`}
-function dayPanel(map){
+function dayPanel(map,mob){
  const t=today(),sd=new Date(calSel+'T00:00'),all0=map[calSel]||[],virt=all0.filter(x=>x._v),all=all0.filter(x=>!x._v),open=all.filter(x=>!x.done).sort((a,b)=>b.prio-a.prio),done=all.filter(x=>x.done);
  const title=calSel===t?'Сегодня':calSel===addDays(t,1)?'Завтра':calSel===addDays(t,-1)?'Вчера':`${sd.getDate()} ${MONG[sd.getMonth()]}`;
  return `<h2>${title} <small>· ${calSel===t||calSel===addDays(t,1)||calSel===addDays(t,-1)?sd.getDate()+' '+MONG[sd.getMonth()]+', ':''}${WDF[sd.getDay()]}</small></h2>
-  <form class="qa" id="dayAdd"><input type="text" id="dayIn" autocomplete="off" placeholder="Задача на этот день" aria-label="Задача на этот день"><button class="btn" aria-label="Добавить">+</button></form>${catChips()}${repChips()}
-  ${open.length?`<ul class="tl">${open.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:virt.length?'':'<p class="none">На этот день задач нет.</p>'}
+  ${mob?'':`<form class="qa" id="dayAdd"><input type="text" id="dayIn" autocomplete="off" placeholder="Задача на этот день" aria-label="Задача на этот день"><button class="btn" aria-label="Добавить">+</button></form>${catChips()}${repChips()}`}
+  ${open.length?`<ul class="tl">${open.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:virt.length||done.length?'':mob?`<div class="free"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="34" r="20" fill="var(--accs)"/><circle cx="32" cy="34" r="9" fill="var(--peach)"/><path d="M32 8v6M32 54v6M6 34h6M52 34h6M13.6 15.6l4.2 4.2M46.2 48.2l4.2 4.2M13.6 52.4l4.2-4.2M46.2 19.8l4.2-4.2" stroke="var(--peach)" stroke-width="3" stroke-linecap="round"/></svg><b>Свободный день</b><span>Можно выдохнуть — или нажмите «+», чтобы добавить задачу</span></div>`:'<p class="none">На этот день задач нет.</p>'}
   ${virt.length?`<div class="grp">Повторится в этот день</div><ul class="tl">${virt.map(x=>`<li class="task virt" data-id="${esc(x.id)}"><span class="rp" aria-hidden="true">↻</span><div class="tb" data-act="open"><div class="tt"><span>${esc(x.title)}</span></div><div class="meta"><span class="chip rpt">${esc(repLabel(x.rep))}</span><span class="chip"><i style="width:7px;height:7px;border-radius:50%;background:${esc(L(x.listId).color)}"></i>${esc(L(x.listId).name)}</span></div></div></li>`).join('')}</ul>`:''}
   ${done.length?`<div class="grp">Выполнено · ${done.length}</div><ul class="tl">${done.map(x=>row(x,{noDate:true,showList:true})).join('')}</ul>`:''}`;
 }
@@ -586,7 +597,13 @@ function renderCalMob(map){
  $('#main').innerHTML=`<div class="mhead"><h1>${MONN[m]}${y!==new Date().getFullYear()?' '+y:''}</h1><button class="btn ghost" data-act="calToday">Сегодня</button></div>
   <section class="mcal${calExp?' exp':''}" id="mcal"><div class="mwd">${WD.map(w=>`<span>${w}</span>`).join('')}</div>${weeks.map(w=>`<div class="mwk">${w.map(cell).join('')}</div>`).join('')}
    <button class="grab" data-act="calExp" aria-label="${calExp?'Свернуть до недели':'Развернуть месяц'}"><i></i></button></section>
-  <section class="mday">${dayPanel(map)}</section>`;
+  <section class="mday">${dayPanel(map,true)}</section>
+  <button class="fab" data-act="sheetOpen" aria-label="Новая задача"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div class="sheetbg" id="sheet" hidden><form class="sheet" id="sheetAdd" autocomplete="off"><i class="shgrab" aria-hidden="true"></i>
+   <textarea id="shIn" rows="2" placeholder="Что нужно сделать?" aria-label="Новая задача"></textarea>
+   <label class="shdate"><span>Дата</span><input type="date" id="shDate" value="${esc(calSel)}"></label>
+   ${catChips()}${repChips()}
+   <div class="mrow"><button class="btn ghost" type="button" data-act="sheetClose">Отмена</button><span style="flex:1"></span><button class="btn" type="submit">Добавить</button></div></form></div>`;
 }
 function renderCal(){
  const mob=isMob(),sdm=new Date(calSel+'T00:00'),map=mob?calMap(sdm.getFullYear(),sdm.getMonth()):calMap(calY,calM);
@@ -623,6 +640,10 @@ function fitCal(){
 }
 let fitT=null;addEventListener('resize',()=>{if(view!=='calendar'||isMob())return;clearTimeout(fitT);fitT=setTimeout(fitCal,60)});
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view==='calendar'&&!isMob())fitCal()});
+function sheetPos(){const s=$('#sheet .sheet');if(!s)return;const vv=window.visualViewport;s.style.bottom=vv?Math.max(0,innerHeight-vv.height-vv.offsetTop)+'px':'0px'}
+if(window.visualViewport){visualViewport.addEventListener('resize',sheetPos);visualViewport.addEventListener('scroll',sheetPos)}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='sheet')A.sheetClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&e.target&&e.target.id==='shIn'){e.preventDefault();$('#sheetAdd').requestSubmit()}});
 function calShift(sel){calSel=sel;const d=new Date(sel+'T00:00');calY=d.getFullYear();calM=d.getMonth();renderCal()}
 document.addEventListener('touchstart',e=>{const c=e.target.closest&&e.target.closest('#mcal');calTouch=c&&e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 document.addEventListener('touchend',e=>{
@@ -806,6 +827,8 @@ const A={
  dellist:(el,id,e)=>{e.stopPropagation();const lid=el.dataset.l;S.tasks.forEach(x=>{if(x.listId===lid)x.listId='inbox'});S.lists=S.lists.filter(l=>l.id!==lid);if(sel===lid)sel='inbox';save();render();toast('Список удалён, задачи перенесены во «Входящие»')},
  wipe:()=>{lastDel=null;lastWipe=JSON.parse(JSON.stringify(S));S.tasks=[];S.sample=false;S.timer.taskId=null;save();closeDrawer();render();toast('Примеры удалены',true)},
  calMove:el=>{calM+=+el.dataset.n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal()},
+ sheetOpen:()=>{const s=$('#sheet');if(!s)return;s.hidden=false;const i=$('#shIn');i.focus();sheetPos()},
+ sheetClose:()=>{const s=$('#sheet');if(s)s.hidden=true;document.activeElement&&document.activeElement.blur()},
  calExp:()=>{calExp=!calExp;renderCal()},
  dayRep:el=>{dayRep.f=el.dataset.r;if(dayRep.f==='w'&&!dayRep.days.length)dayRep.days=[wdOf(calSel)];const c=$('#dayRep');if(c)c.outerHTML=repChips()},
  dayRepDay:el=>{const i=+el.dataset.i,d=dayRep.days,k=d.indexOf(i);if(k>=0){if(d.length>1)d.splice(k,1)}else d.push(i);d.sort((a,b)=>a-b);const c=$('#dayRep');if(c)c.outerHTML=repChips()},
@@ -843,6 +866,7 @@ document.addEventListener('submit',e=>{
  if(f.id==='qa'){const inp=$('#qaIn'),dt=$('#qaDate').value;
   const def={date:dt||(sel==='today'||sel==='week'?today():null),listId:S.lists.some(l=>l.id===sel)?sel:'inbox'};
   if(addTask(inp.value,def)){inp.value='';$('#qaDate').value='';preview();renderNav();renderList()}}
+ if(f.id==='sheetAdd'){const v=$('#shIn').value,d=$('#shDate').value||calSel,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(d)]):[],until:null}:null;if(addTask(v,{date:d,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};calSel=d;const dd=new Date(d+'T00:00');calY=dd.getFullYear();calM=dd.getMonth();renderNav();renderCal();toast('Задача добавлена')}else{$('#shIn').focus()}}
  if(f.id==='dayAdd'){const v=$('#dayIn').value,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(calSel)]):[],until:null}:null;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};renderNav();renderCal();$('#dayIn').focus()}}
  if(f.id==='sesForm'){const s=S.sessions.find(z=>z.id===f.dataset.sid);if(s){const lab=f.elements.label.value.trim();if(lab!==(s.label||'')){s.label=lab;s.cat=catOf(lab)||s.cat}s.note=f.elements.note.value.trim();const m=Math.round(+f.elements.mins.value);if(m>=1)s.mins=Math.min(600,m)}editSid=null;save();renderFocus();toast('Сохранено')}
  if(f.id==='newList'){const n=f.n.value.trim();if(n){const l={id:uid(),name:n,color:COLORS[S.lists.length%COLORS.length]};S.lists.push(l);sel=l.id;save();go('tasks')}}
