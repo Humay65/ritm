@@ -124,7 +124,7 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .ring{position:relative;width:min(340px,78vw);aspect-ratio:1}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .tx{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.ring .big{font:700 clamp(44px,9vw,68px)/1 Unbounded,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring .big{font:500 clamp(44px,9vw,68px)/1 Unbounded,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ring .lbl{color:var(--mute);font-size:15px;margin-top:8px}
 #arc{transition:stroke-dashoffset .3s linear}
 .ctl{display:flex;gap:10px;align-items:center}
@@ -235,7 +235,7 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .focus .card h2,.setd summary h2{font:600 15px/1.3 Manrope,sans-serif;color:var(--ink)}
 .cycw{display:flex;flex-direction:column;align-items:center;gap:6px}.cycw small{font-size:12px;color:var(--mute)}
 .logc{display:flex;flex-direction:column}.logc .logs{overflow-y:auto;min-height:0;flex:1;margin-right:-8px;padding-right:8px;overscroll-behavior:contain}
-.flog .lab b{font-weight:600}
+.flog .lab b{font-weight:500}
 .flog .ent[data-act]{cursor:pointer}.flog .ent[data-act]:hover{background:color-mix(in srgb,var(--c) 22%,var(--card))}
 .flog .ed{opacity:0;margin-left:4px}.flog .ent:hover .ed,.flog .ent:focus .ed{opacity:.7}
 .flog .note2{grid-column:1/-1;font-size:14px;color:var(--ink);opacity:.8;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -671,8 +671,8 @@ function renderFocus(){
  $('#main').innerHTML=`<div class="head"><h1>Фокус</h1></div><div class="focus">
  <section class="timer" id="tbox">
   <div class="modes">${Object.entries(MODES).map(([k,n])=>`<button class="${tm.mode===k?'on':''}" data-act="mode" data-m="${k}">${n}</button>`).join('')}</div>
-  <div class="ring"><svg viewBox="0 0 320 320"><circle cx="160" cy="160" r="140" fill="none" stroke="var(--line)" stroke-width="14"/>
-   <circle id="arc" cx="160" cy="160" r="140" fill="none" stroke="var(--fc)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="0"/></svg>
+  <div class="ring"><svg viewBox="0 0 320 320"><circle cx="160" cy="160" r="140" fill="none" stroke="var(--line)" stroke-width="7"/>
+   <circle id="arc" cx="160" cy="160" r="140" fill="none" stroke="var(--fc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="0"/></svg>
    <div class="tx"><div class="big" id="big">00:00</div><div class="lbl">${MODES[tm.mode]}</div></div></div>
   <div class="cycw"><div class="cyc" aria-hidden="true">${[...Array(st.every)].map((_,i)=>`<i class="${i<inCycle?'f':''}"></i>`).join('')}</div><small>${inCycle} из ${st.every} помидоров до длинного перерыва</small></div>
   <div class="ctl"><button class="ib" data-act="reset" title="Сбросить" aria-label="Сбросить">↺</button><button class="btn" id="go" data-act="start">Старт</button><button class="ib" data-act="skip" title="Пропустить" aria-label="Пропустить">⏭</button></div>
