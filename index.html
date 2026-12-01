@@ -262,6 +262,7 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .shdate{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}.shdate input{border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 10px;font-size:16px}
 .free{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:34px 12px 20px;color:var(--mute)}.free svg{width:92px;height:92px;margin-bottom:6px}.free b{color:var(--ink);font-size:18px;font-weight:600}.free span{font-size:14px}
 @media(min-width:761px){.fab{display:none}}
+.sedit select{border:1.5px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;font-size:15px;width:100%}
 .tabbar{display:none}
 main.full{max-width:none}
 @media(min-width:761px){
@@ -656,18 +657,28 @@ matchMedia('(max-width:760px)').addEventListener('change',()=>{if(view==='calend
 /* ---------- pomodoro ---------- */
 const MODES={focus:'Фокус',short:'Короткий перерыв',long:'Длинный перерыв'};
 const dur=m=>S.settings[m]*60;
-let ac=null,lastTray='';
+let ac=null,lastTray='',lastMini='';
 function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume&&ac.resume()}catch(e){}}
 function ding(){audio();if(!ac)return;try{const t0=ac.currentTime;[[1318.5,0],[1760,.09]].forEach(([f,o])=>{const os=ac.createOscillator(),g=ac.createGain(),t=t0+o;os.type='sine';os.frequency.value=f;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.45);os.start(t);os.stop(t+.5)})}catch(e){}}
+let alarmT=[];
+function stopAlarm(){alarmT.forEach(clearTimeout);alarmT=[]}
+function ring(){audio();if(!ac)return;try{
+ const t0=ac.currentTime+.03,comp=ac.createDynamicsCompressor(),master=ac.createGain();
+ comp.threshold.value=-18;comp.ratio.value=6;master.gain.value=1;comp.connect(master);master.connect(ac.destination);
+ const notes=[784,988,1175,1568];
+ for(let r=0;r<3;r++)notes.forEach((f,i)=>{const t=t0+r*1.15+i*.17;[[1,'triangle',1],[2,'sine',.35],[3,'sine',.12]].forEach(([m,type,v])=>{const os=ac.createOscillator(),g=ac.createGain();os.type=type;os.frequency.value=f*m;os.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.6);os.start(t);os.stop(t+.65)})});
+}catch(e){}}
+function alarm(){stopAlarm();ring();[20000,40000,60000,90000].forEach(ms=>alarmT.push(setTimeout(ring,ms)))}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,stopAlarm,true));
 function beep(){audio();if(!ac)return;try{[0,.35,.7].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+o;os.frequency.value=880;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.28);os.start(t);os.stop(t+.3)})}catch(e){}}
 function setMode(m){const tm=S.timer;tm.mode=m;tm.running=false;tm.left=dur(m);save();if(view==='focus')renderFocus();tickUI()}
-function start(){audio();const tm=S.timer;if(tm.running){tm.left=Math.max(0,Math.ceil((tm.endAt-Date.now())/1000));tm.running=false}else{if(tm.left<=0)tm.left=dur(tm.mode);tm.endAt=Date.now()+tm.left*1000;tm.running=true}save();tickUI()}
+function start(){stopAlarm();audio();const tm=S.timer;if(tm.running){tm.left=Math.max(0,Math.ceil((tm.endAt-Date.now())/1000));tm.running=false}else{if(tm.left<=0)tm.left=dur(tm.mode);tm.endAt=Date.now()+tm.left*1000;tm.running=true}save();tickUI()}
 function complete(skip){
  const tm=S.timer,st=S.settings;
  if(tm.mode==='focus'&&!skip){
   S.sessions.push({id:uid(),at:Date.now(),mins:st.focus,taskId:tm.taskId,label:String(tm.label||'').trim(),cat:focusCat()});const x=T(tm.taskId);if(x)x.pomos++;
-  tm.cycle++;beep();toast('Помидор завершён — время отдохнуть');D&&D.notify('Помидор завершён','Время отдохнуть'+(x?' · '+x.title:''));
- } else if(!skip){beep();toast('Перерыв окончен — снова в фокус');D&&D.notify('Перерыв окончен','Пора снова в фокус')}
+  tm.cycle++;alarm();toast('Помидор завершён — время отдохнуть');D&&D.notify('Помидор завершён','Время отдохнуть'+(x?' · '+x.title:''));
+ } else if(!skip){alarm();toast('Перерыв окончен — снова в фокус');D&&D.notify('Перерыв окончен','Пора снова в фокус')}
  const next=tm.mode==='focus'?(tm.cycle%st.every===0&&tm.cycle?'long':'short'):'focus';
  tm.mode=next;tm.left=dur(next);tm.running=false;
  if(st.auto&&!skip){tm.endAt=Date.now()+tm.left*1000;tm.running=true}
@@ -679,6 +690,7 @@ function tickUI(){
  if(mini)mini.textContent=tm.running||left!==tot?s:'';
  document.title=tm.running?`${s} · ${MODES[tm.mode]}`:'Ритм — задачи и фокус';
  if(D){const k=(tm.running||left!==tot?s:'')+'|'+tm.running;if(k!==lastTray){lastTray=k;D.tray(tm.running||left!==tot?s:'',tm.running)}}
+ if(D&&D.timer){const col=tm.mode==='focus'?(catColor(focusCat())||'#D7897F'):'#96C7B3',st=S.settings,k=[tm.mode,tm.running,tm.running?tm.endAt:left,tot,tm.label||'',col,tm.cycle%st.every,st.every].join('|');if(k!==lastMini){lastMini=k;D.timer({mode:tm.mode,running:tm.running,endAt:tm.endAt,left,tot,label:tm.label||'',color:col,cycle:tm.cycle%st.every,every:st.every})}}
  const big=$('#big');if(big){big.textContent=s;$('#arc').style.strokeDashoffset=(2*Math.PI*140*(1-left/tot)).toFixed(1);$('#go').textContent=tm.running?'Пауза':left<tot?'Продолжить':'Старт'}
 }
 setInterval(()=>{const tm=S.timer;if(tm.running&&Date.now()>=tm.endAt)complete();else tickUI()},250);
@@ -745,6 +757,7 @@ function logHTML(){
   if(s.id===editSid)out+=`<li style="--c:${esc(col)}"><i class="dot"></i><form class="ent sedit" id="sesForm" data-sid="${esc(s.id)}"><time>${tr}</time>
    <label>Название<input name="label" value="${esc(s.label||'')}" placeholder="Например: Сербский 1" autocomplete="off"></label>
    <label>Заметка<textarea name="note" rows="3" placeholder="Что сделали, замечания">${esc(s.note||'')}</textarea></label>
+   <label>Задача<select name="task"><option value="">Без задачи</option>${S.tasks.filter(t=>!t.done||t.id===s.taskId).sort(byDate).map(t=>`<option value="${esc(t.id)}"${t.id===s.taskId?' selected':''}>${esc(t.title)}</option>`).join('')}</select></label>
    <label class="sm">Минут<input name="mins" type="number" min="1" max="600" value="${+s.mins||0}"></label>
    <div class="mrow"><button class="btn" type="submit">Сохранить</button><button type="button" class="btn ghost" data-act="sesCancel">Отмена</button><span style="flex:1"></span><button type="button" class="lnk danger" data-act="sesDel" data-sid="${esc(s.id)}">Удалить</button></div></form></li>`;
   else out+=`<li style="--c:${esc(col)}"><i class="dot"></i><div class="ent" data-act="sesEdit" data-sid="${esc(s.id)}" role="button" tabindex="0" title="Нажмите, чтобы изменить или добавить заметку"><time>${tr}</time><span class="dur">${s.mins} мин <span class="ed" aria-hidden="true">✎</span></span><div class="lab"><b>${esc(s.label||(s.cat?catName(s.cat):'Фокус'))}</b>${x?`<span>${esc(x.title)}</span>`:''}</div>${s.note?`<div class="note2">${esc(s.note)}</div>`:''}</div></li>`;
@@ -868,7 +881,7 @@ document.addEventListener('submit',e=>{
   if(addTask(inp.value,def)){inp.value='';$('#qaDate').value='';preview();renderNav();renderList()}}
  if(f.id==='sheetAdd'){const v=$('#shIn').value,d=$('#shDate').value||calSel,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(d)]):[],until:null}:null;if(addTask(v,{date:d,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};calSel=d;const dd=new Date(d+'T00:00');calY=dd.getFullYear();calM=dd.getMonth();renderNav();renderCal();toast('Задача добавлена')}else{$('#shIn').focus()}}
  if(f.id==='dayAdd'){const v=$('#dayIn').value,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(calSel)]):[],until:null}:null;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};renderNav();renderCal();$('#dayIn').focus()}}
- if(f.id==='sesForm'){const s=S.sessions.find(z=>z.id===f.dataset.sid);if(s){const lab=f.elements.label.value.trim();if(lab!==(s.label||'')){s.label=lab;s.cat=catOf(lab)||s.cat}s.note=f.elements.note.value.trim();const m=Math.round(+f.elements.mins.value);if(m>=1)s.mins=Math.min(600,m)}editSid=null;save();renderFocus();toast('Сохранено')}
+ if(f.id==='sesForm'){const s=S.sessions.find(z=>z.id===f.dataset.sid);if(s){const lab=f.elements.label.value.trim();if(lab!==(s.label||'')){s.label=lab;s.cat=catOf(lab)||s.cat}s.note=f.elements.note.value.trim();const m=Math.round(+f.elements.mins.value);if(m>=1)s.mins=Math.min(600,m);const nt=f.elements.task.value||null;if(nt!==(s.taskId||null)){const o=T(s.taskId);if(o&&o.pomos>0)o.pomos--;const n2=T(nt);if(n2)n2.pomos=(n2.pomos||0)+1;s.taskId=nt}}editSid=null;save();renderFocus();toast('Сохранено')}
  if(f.id==='newList'){const n=f.n.value.trim();if(n){const l={id:uid(),name:n,color:COLORS[S.lists.length%COLORS.length]};S.lists.push(l);sel=l.id;save();go('tasks')}}
  if(f.id==='subAdd'){const v=f.s.value.trim();if(v){T(openId).sub.push({id:uid(),t:v,d:false});save();renderDrawer();refresh();$('#subAdd input').focus()}}
 });
@@ -901,6 +914,9 @@ document.addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('
 
 if(D)D.onCommand((cmd,arg)=>{
  if(cmd==='view')go(arg);
+ else if(cmd==='mode')setMode(arg);
+ else if(cmd==='hush')stopAlarm();
+ else if(cmd==='label'){S.timer.label=String(arg||'');save();if(view==='focus')renderFocus();tickUI()}
  else if(cmd==='start')start();
  else if(cmd==='reset')A.reset();
  else if(cmd==='skip')complete(true);

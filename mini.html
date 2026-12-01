@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+<title>Ритм — таймер</title>
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf5,#1c1716);--panel:light-dark(#fbeee4,#271f1d);--ink:light-dark(#3a2724,#f6ebe6);--mute:light-dark(#8a716b,#b9a39c);--line:light-dark(#f0ddd2,#3d312e);--btn:#D7897F;--btnink:#2e1a18;--c:#D7897F}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:14px 16px 12px;gap:10px;user-select:none;-webkit-user-select:none;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.top{width:100%;display:flex;align-items:center;justify-content:space-between}
+.modes{display:flex;gap:2px;background:var(--panel);padding:3px;border-radius:10px}
+.modes button{padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;color:var(--mute)}
+.modes button.on{background:var(--c);color:#fff}
+.open{font-size:16px;color:var(--mute);width:30px;height:30px;border-radius:8px;display:grid;place-items:center}.open:hover{background:var(--panel)}
+.lab{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);max-width:100%;min-height:18px}
+.lab i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.lab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring{position:relative;width:168px;height:168px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .t{position:absolute;inset:0;display:grid;place-items:center;font:500 40px/1 Unbounded,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#arc{transition:stroke-dashoffset .3s linear}
+.cyc{display:flex;gap:5px}.cyc i{width:7px;height:7px;border-radius:50%;background:var(--line)}.cyc i.f{background:var(--c)}
+.ctl{display:flex;align-items:center;gap:14px}
+.ib{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--mute);font-size:17px}.ib:hover{background:var(--panel)}
+.go{min-width:118px;height:42px;border-radius:21px;background:var(--btn);color:var(--btnink);font-weight:700;font-size:16px}
+:focus-visible{outline:2px solid #6398A9;outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="top"><div class="modes" role="group" aria-label="Режим"><button data-m="focus">Фокус</button><button data-m="short">Перерыв</button><button data-m="long">Длинный</button></div><button class="open" id="open" title="Открыть Ритм" aria-label="Открыть Ритм">↗</button></div>
+<div class="lab" id="lab"><i></i><span id="labt">Без названия</span></div>
+<div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="arc" cx="100" cy="100" r="90" fill="none" stroke="var(--c)" stroke-width="5" stroke-linecap="round" stroke-dasharray="565.5" stroke-dashoffset="0"/></svg><div class="t" id="time">25:00</div></div>
+<div class="cyc" id="cyc"></div>
+<div class="ctl"><button class="ib" id="reset" title="Сбросить" aria-label="Сбросить">↺</button><button class="go" id="go">Старт</button><button class="ib" id="skip" title="Пропустить этап" aria-label="Пропустить этап">⏭</button></div>
+<script>
+{
+const M=window.ritmMini,$=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),C=2*Math.PI*90;
+let st={mode:'focus',running:false,endAt:0,left:1500,tot:1500,label:'',color:'#D7897F',cycle:0,every:4};
+function paint(){
+ const left=st.running?Math.max(0,Math.ceil((st.endAt-Date.now())/1000)):st.left;
+ $('time').textContent=pad(Math.floor(left/60))+':'+pad(left%60);
+ $('arc').style.strokeDashoffset=(C*(1-left/Math.max(1,st.tot))).toFixed(1);
+}
+function render(){
+ document.documentElement.style.setProperty('--c',st.color);
+ document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));
+ $('labt').textContent=st.mode==='focus'?(st.label||'Без названия'):(st.mode==='short'?'Короткий перерыв':'Длинный перерыв');
+ $('go').textContent=st.running?'Пауза':st.left<st.tot?'Продолжить':'Старт';
+ $('cyc').innerHTML=Array.from({length:st.every},(_,i)=>`<i class="${i<st.cycle?'f':''}"></i>`).join('');
+ paint();
+}
+if(M){M.onState(s=>{st=Object.assign(st,s);render()})}
+setInterval(()=>{if(st.running)paint()},250);
+const cmd=(c,a)=>M&&M.cmd(c,a);
+$('go').onclick=()=>cmd('start');$('reset').onclick=()=>cmd('reset');$('skip').onclick=()=>cmd('skip');$('open').onclick=()=>cmd('open');
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>cmd('mode',b.dataset.m));
+addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();cmd('start')}if(e.key==='Escape')cmd('hide')});
+render();
+}
+</script>
+</body>
+</html>
