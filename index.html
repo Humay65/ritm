@@ -266,6 +266,8 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .wkh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:26px 0 6px;padding:8px 12px;background:var(--panel);border-radius:10px;font-size:14px;color:var(--mute)}
 .wkh:first-child{margin-top:4px}.wkh b{color:var(--ink);font-weight:600}
 .wkn{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dcats,.dreps{margin:0}.dcats .cchip,.dreps .rchip{min-height:32px;font-size:13px}
+#qa+.cats{margin:10px 0 0}
 .tabbar{display:none}
 main.full{max-width:none}
 @media(min-width:761px){
@@ -501,7 +503,7 @@ function renderTasks(){
  const chips=[...Object.entries(SMART),...S.lists.map(l=>[l.id,l.name])].map(([k,n])=>`<button class="${sel===k?'on':''}" data-act="sel" data-s="${esc(k)}">${esc(n)}</button>`).join('');
  $('#main').innerHTML=`<div class="macct">${acctHTML()}</div><div class="mlists">${chips}</div>
  <div class="head"><h1>${esc(title)}</h1><div class="sp"></div><input class="search" id="q" type="search" placeholder="Поиск" value="${esc(q)}" aria-label="Поиск задач"></div>
- ${sel==='done'?'':`<form class="qa" id="qa"><input type="text" id="qaIn" autocomplete="off" placeholder="Добавить задачу: «завтра», «!1», «#тег», «15.12»" aria-label="Новая задача"><input type="date" id="qaDate" aria-label="Дата"><button class="btn">Добавить</button></form><div class="prev" id="prev"></div>`}
+ ${sel==='done'?'':`<form class="qa" id="qa"><input type="text" id="qaIn" autocomplete="off" placeholder="Добавить задачу: «завтра», «!1», «#тег», «15.12»" aria-label="Новая задача"><input type="date" id="qaDate" aria-label="Дата"><button class="btn">Добавить</button></form>${catChips()}<div class="prev" id="prev"></div>`}
  <div id="tlist"></div>`;
  renderList();
 }
@@ -542,10 +544,10 @@ function renderDrawer(){
   <button class="ib" data-act="focus" data-id="${esc(x.id)}" title="Начать фокус">${ICON.play}</button><button class="ib" data-act="close" aria-label="Закрыть">${ICON.x}</button></div>
   <input class="ti" id="dTitle" data-f="title" value="${esc(x.title)}" aria-label="Название">
   <div class="fld"><span>Дата</span><input type="date" data-f="date" value="${esc(x.date||'')}"></div>
-  <div class="fld"><span>Повтор</span><select data-f="repf">${[['','Не повторять'],['d','Каждый день'],['w','Каждую неделю'],['m','Каждый месяц'],['y','Каждый год']].map(([v,n])=>`<option value="${v}"${(x.rep?x.rep.f:'')===v?' selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="fld"><span>Повтор</span><div class="reps dreps">${[['','Не повторять'],['d','Каждый день'],['w','Каждую неделю'],['m','Каждый месяц'],['y','Каждый год']].map(([v,n])=>`<button type="button" class="rchip${(x.rep?x.rep.f:'')===v?' on':''}" data-act="setRep" data-r="${v}" aria-pressed="${(x.rep?x.rep.f:'')===v}">${n}</button>`).join('')}</div></div>
   ${x.rep&&x.rep.f==='w'?`<div class="fld"><span>По дням</span><div class="wdays">${WD.map((w,i)=>`<button class="${x.rep.days.includes(i)?'on':''}" data-act="repDay" data-i="${i}" aria-pressed="${x.rep.days.includes(i)}">${w}</button>`).join('')}</div></div>`:''}
   ${x.rep?`<div class="fld"><span>Повторять до</span><input type="date" data-f="repu" value="${esc(x.rep.until||'')}" title="Пусто — бесконечно" aria-label="Повторять до (пусто — бесконечно)"></div>`:''}
-  <div class="fld"><span>Список</span><select data-f="listId">${S.lists.map(l=>`<option value="${esc(l.id)}"${l.id===x.listId?' selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+  <div class="fld"><span>Список</span><div class="cats dcats">${S.lists.map(l=>`<button type="button" class="cchip${l.id===x.listId?' on':''}" data-act="setList" data-l="${esc(l.id)}" style="--cc:${esc(l.color)}" aria-pressed="${l.id===x.listId}"><i></i>${esc(l.name)}</button>`).join('')}</div></div>
   <div class="fld"><span>Приоритет</span><div class="seg">${[3,2,1,0].map(p=>`<button class="${x.prio===p?'on':''}" data-act="prio" data-p="${p}">${PR[p]}</button>`).join('')}</div></div>
   <div class="fld"><span>Теги</span><input data-f="tags" value="${esc(x.tags.join(', '))}" placeholder="через запятую"></div>
   <div class="fld"><span>Помидоры</span><b>${x.pomos} × ${S.settings.focus} мин</b></div>
@@ -850,6 +852,8 @@ const A={
  calMove:el=>{calM+=+el.dataset.n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal()},
  sheetOpen:()=>{const s=$('#sheet');if(!s)return;s.hidden=false;const i=$('#shIn');i.focus();sheetPos()},
  sheetClose:()=>{const s=$('#sheet');if(s)s.hidden=true;document.activeElement&&document.activeElement.blur()},
+ setList:el=>{const x=T(openId);if(!x)return;x.listId=el.dataset.l;save();renderDrawer();refresh()},
+ setRep:el=>{const x=T(openId);if(!x)return;const v=el.dataset.r;if(!v)x.rep=null;else{if(!x.date)x.date=today();const keep=x.rep&&x.rep.f==='w'&&x.rep.days.length?x.rep.days:[wdOf(x.date)];x.rep={f:v,days:v==='w'?keep:[],until:x.rep?x.rep.until||null:null}}save();renderDrawer();refresh()},
  calExp:()=>{calExp=!calExp;renderCal()},
  dayRep:el=>{dayRep.f=el.dataset.r;if(dayRep.f==='w'&&!dayRep.days.length)dayRep.days=[wdOf(calSel)];const c=$('#dayRep');if(c)c.outerHTML=repChips()},
  dayRepDay:el=>{const i=+el.dataset.i,d=dayRep.days,k=d.indexOf(i);if(k>=0){if(d.length>1)d.splice(k,1)}else d.push(i);d.sort((a,b)=>a-b);const c=$('#dayRep');if(c)c.outerHTML=repChips()},
@@ -885,7 +889,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target;
  if(f.id==='qa'){const inp=$('#qaIn'),dt=$('#qaDate').value;
-  const def={date:dt||(sel==='today'||sel==='week'?today():null),listId:S.lists.some(l=>l.id===sel)?sel:'inbox'};
+  const def={date:dt||(sel==='today'||sel==='week'?today():null),listId:dayCat||(S.lists.some(l=>l.id===sel)?sel:null)||catOf(inp.value)||'inbox'};
   if(addTask(inp.value,def)){inp.value='';$('#qaDate').value='';preview();renderNav();renderList()}}
  if(f.id==='sheetAdd'){const v=$('#shIn').value,d=$('#shDate').value||calSel,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(d)]):[],until:null}:null;if(addTask(v,{date:d,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};calSel=d;const dd=new Date(d+'T00:00');calY=dd.getFullYear();calM=dd.getMonth();renderNav();renderCal();toast('Задача добавлена')}else{$('#shIn').focus()}}
  if(f.id==='dayAdd'){const v=$('#dayIn').value,r=dayRep.f?{f:dayRep.f,days:dayRep.f==='w'?(dayRep.days.length?dayRep.days.slice():[wdOf(calSel)]):[],until:null}:null;if(addTask(v,{date:calSel,listId:dayCat||catOf(v)||'inbox',rep:r})){dayRep={f:'',days:[]};renderNav();renderCal();$('#dayIn').focus()}}
