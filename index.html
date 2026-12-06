@@ -268,6 +268,16 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .wkn{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-weight:600;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .dcats,.dreps{margin:0}.dcats .cchip,.dreps .rchip{min-height:32px;font-size:13px}
 #qa+.cats{margin:10px 0 0}
+.lpick{position:relative;flex:none}
+.lpbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:8px;background:var(--panel);font-size:14px;color:var(--mute);white-space:nowrap}
+.lpbtn i{width:9px;height:9px;border-radius:50%;background:var(--cc);flex:none}.lpbtn.set{color:var(--ink);font-weight:600}
+.lpbtn svg{width:12px;height:12px}
+.lpmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgb(60 30 25 / .15);padding:6px;display:flex;flex-direction:column;min-width:170px}
+.lpmenu[hidden]{display:none}
+.lpmenu button{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;text-align:left;font-size:14px;min-height:36px}
+.lpmenu button:hover{background:var(--panel)}.lpmenu button.on{background:color-mix(in srgb,var(--cc) 18%,var(--card));font-weight:600}
+.lpmenu i{width:9px;height:9px;border-radius:50%;background:var(--cc);flex:none}
+@media(max-width:480px){.lpbtn span{display:none}}
 .tabbar{display:none}
 main.full{max-width:none}
 @media(min-width:761px){
@@ -503,10 +513,17 @@ function renderTasks(){
  const chips=[...Object.entries(SMART),...S.lists.map(l=>[l.id,l.name])].map(([k,n])=>`<button class="${sel===k?'on':''}" data-act="sel" data-s="${esc(k)}">${esc(n)}</button>`).join('');
  $('#main').innerHTML=`<div class="macct">${acctHTML()}</div><div class="mlists">${chips}</div>
  <div class="head"><h1>${esc(title)}</h1><div class="sp"></div><input class="search" id="q" type="search" placeholder="Поиск" value="${esc(q)}" aria-label="Поиск задач"></div>
- ${sel==='done'?'':`<form class="qa" id="qa"><input type="text" id="qaIn" autocomplete="off" placeholder="Добавить задачу: «завтра», «!1», «#тег», «15.12»" aria-label="Новая задача"><input type="date" id="qaDate" aria-label="Дата"><button class="btn">Добавить</button></form>${catChips()}<div class="prev" id="prev"></div>`}
+ ${sel==='done'?'':`<form class="qa" id="qa"><input type="text" id="qaIn" autocomplete="off" placeholder="Добавить задачу: «завтра», «!1», «#тег», «15.12»" aria-label="Новая задача">${lpHTML()}<input type="date" id="qaDate" aria-label="Дата"><button class="btn">Добавить</button></form><div class="prev" id="prev"></div>`}
  <div id="tlist"></div>`;
  renderList();
 }
+function lpCur(){return dayCat||(S.lists.some(l=>l.id===sel&&l.id!=='inbox')?sel:null)}
+function lpHTML(){
+ const c=lpCur(),l=c&&S.lists.find(z=>z.id===c);
+ return `<div class="lpick" id="lpick"><button type="button" class="lpbtn${l?' set':''}" data-act="lpOpen" aria-haspopup="true" aria-expanded="false" style="--cc:${esc(l?l.color:'#a8948c')}"><i></i><span>${l?esc(l.name):'Список'}</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+ <div class="lpmenu" role="menu" hidden>${S.lists.map(z=>`<button type="button" role="menuitemradio" aria-checked="${z.id===c}" class="${z.id===c?'on':''}" data-act="lpSet" data-l="${esc(z.id)}" style="--cc:${esc(z.color)}"><i></i>${esc(z.name)}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#lpick'))document.querySelectorAll('.lpmenu').forEach(m=>{m.hidden=true})},true);
 function renderList(){
  const box=$('#tlist');if(!box)return;
  const all=S.tasks.filter(x=>inScope(x)&&match(x));
@@ -852,6 +869,8 @@ const A={
  calMove:el=>{calM+=+el.dataset.n;if(calM<0){calM=11;calY--}if(calM>11){calM=0;calY++}renderCal()},
  sheetOpen:()=>{const s=$('#sheet');if(!s)return;s.hidden=false;const i=$('#shIn');i.focus();sheetPos()},
  sheetClose:()=>{const s=$('#sheet');if(s)s.hidden=true;document.activeElement&&document.activeElement.blur()},
+ lpOpen:el=>{const m=el.parentElement.querySelector('.lpmenu');m.hidden=!m.hidden;el.setAttribute('aria-expanded',!m.hidden)},
+ lpSet:el=>{dayCat=el.dataset.l;const w=$('#lpick');if(w)w.outerHTML=lpHTML();const i=$('#qaIn');if(i)i.focus()},
  setList:el=>{const x=T(openId);if(!x)return;x.listId=el.dataset.l;save();renderDrawer();refresh()},
  setRep:el=>{const x=T(openId);if(!x)return;const v=el.dataset.r;if(!v)x.rep=null;else{if(!x.date)x.date=today();const keep=x.rep&&x.rep.f==='w'&&x.rep.days.length?x.rep.days:[wdOf(x.date)];x.rep={f:v,days:v==='w'?keep:[],until:x.rep?x.rep.until||null:null}}save();renderDrawer();refresh()},
  calExp:()=>{calExp=!calExp;renderCal()},
