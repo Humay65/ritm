@@ -693,9 +693,9 @@ function ring(){audio();if(!ac)return;try{
  const t0=ac.currentTime+.03,comp=ac.createDynamicsCompressor(),master=ac.createGain();
  comp.threshold.value=-18;comp.ratio.value=6;master.gain.value=1;comp.connect(master);master.connect(ac.destination);
  const notes=[784,988,1175,1568];
- for(let r=0;r<3;r++)notes.forEach((f,i)=>{const t=t0+r*1.15+i*.17;[[1,'triangle',1],[2,'sine',.35],[3,'sine',.12]].forEach(([m,type,v])=>{const os=ac.createOscillator(),g=ac.createGain();os.type=type;os.frequency.value=f*m;os.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.6);os.start(t);os.stop(t+.65)})});
+ for(let r=0;r<1;r++)notes.forEach((f,i)=>{const t=t0+r*1.15+i*.17;[[1,'triangle',1],[2,'sine',.35],[3,'sine',.12]].forEach(([m,type,v])=>{const os=ac.createOscillator(),g=ac.createGain();os.type=type;os.frequency.value=f*m;os.connect(g);g.connect(comp);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.6);os.start(t);os.stop(t+.65)})});
 }catch(e){}}
-function alarm(){stopAlarm();ring();[20000,40000,60000,90000].forEach(ms=>alarmT.push(setTimeout(ring,ms)))}
+function alarm(){stopAlarm();ring()}
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,stopAlarm,true));
 function beep(){audio();if(!ac)return;try{[0,.35,.7].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+o;os.frequency.value=880;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.28);os.start(t);os.stop(t+.3)})}catch(e){}}
 function setMode(m){const tm=S.timer;tm.mode=m;tm.running=false;tm.left=dur(m);save();if(view==='focus')renderFocus();tickUI()}
