@@ -229,6 +229,12 @@ textarea{width:100%;min-height:110px;border:1px solid var(--line);background:var
 .wdays{display:flex;gap:4px;flex-wrap:wrap;width:100%}
 .wdays button{width:40px;height:36px;border-radius:10px;background:var(--panel);font-size:13px;font-weight:600}
 .wdays button.on{background:var(--lagune);color:#fff}.fld .wdays button{width:36px}
+.chip.rem{color:light-dark(#8a4a3c,#f0b3a6);background:color-mix(in srgb,var(--nectar,#D7897F) 16%,var(--card))}
+.remrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.remrow input{flex:1;min-width:0}
+.rempre{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.rembox{width:min(420px,100%)}.rembox h2{display:flex;align-items:center;gap:8px;margin:0}
+.remit{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--hl) 14%,var(--card));border:1px solid color-mix(in srgb,var(--hl) 35%,transparent)}
+.remit .rt{flex:1;min-width:0}.remit b{display:block;font-weight:600;overflow-wrap:anywhere}.remit small{color:var(--mute)}
 .chip.rpt{color:light-dark(#3f6f7e,#9cc4d1);background:color-mix(in srgb,var(--lagune) 14%,var(--card))}
 .ev.virt{opacity:.65;background:transparent;border:1px dashed var(--line);border-left:3px dashed var(--hl,var(--p0))}
 .task.virt{opacity:.75}.task.virt .rp{width:22px;height:22px;flex:none;display:grid;place-items:center;color:var(--lagune);font-size:16px;margin-top:1px}
@@ -482,6 +488,7 @@ function row(x,opt={}){
   ...x.tags.map(g=>`<span class="chip">#${esc(g)}</span>`),
   st?`<span class="chip">☰ ${st}</span>`:'',
   x.rep?`<span class="chip rpt">↻ ${esc(repLabel(x.rep))}</span>`:'',
+  x.remind&&!x.done?`<span class="chip rem" title="Напоминание">⏰ ${esc(remLabel(x.remind))}</span>`:'',
   x.pomos?`<span class="chip">${ICON.tom}${x.pomos}</span>`:''
  ].join('');
  return `<li class="task p${x.prio}${x.done?' done':''}${x.id===openId?' open':''}" data-id="${esc(x.id)}" draggable="true" style="--hl:${esc(l.color)}">
@@ -561,6 +568,7 @@ function renderDrawer(){
   <button class="ib" data-act="focus" data-id="${esc(x.id)}" title="Начать фокус">${ICON.play}</button><button class="ib" data-act="close" aria-label="Закрыть">${ICON.x}</button></div>
   <input class="ti" id="dTitle" data-f="title" value="${esc(x.title)}" aria-label="Название">
   <div class="fld"><span>Дата</span><input type="date" data-f="date" value="${esc(x.date||'')}"></div>
+  <div class="fld"><span>Напомнить</span>${x.remind?`<div><div class="remrow"><input type="datetime-local" data-f="remind" value="${esc(remInput(x.remind))}" aria-label="Время напоминания"><button type="button" class="ib" data-act="remClear" aria-label="Убрать напоминание" title="Убрать напоминание">×</button></div><div class="rempre">${remPresets(x).map(([k,n])=>`<button type="button" class="rchip" data-act="remSet" data-k="${k}">${n}</button>`).join('')}</div></div>`:`<div class="rempre" style="margin:0">${remPresets(x).map(([k,n])=>`<button type="button" class="rchip" data-act="remSet" data-k="${k}">${n}</button>`).join('')}</div>`}</div>
   <div class="fld"><span>Повтор</span><div class="reps dreps">${[['','Не повторять'],['d','Каждый день'],['w','Каждую неделю'],['m','Каждый месяц'],['y','Каждый год']].map(([v,n])=>`<button type="button" class="rchip${(x.rep?x.rep.f:'')===v?' on':''}" data-act="setRep" data-r="${v}" aria-pressed="${(x.rep?x.rep.f:'')===v}">${n}</button>`).join('')}</div></div>
   ${x.rep&&x.rep.f==='w'?`<div class="fld"><span>По дням</span><div class="wdays">${WD.map((w,i)=>`<button class="${x.rep.days.includes(i)?'on':''}" data-act="repDay" data-i="${i}" aria-pressed="${x.rep.days.includes(i)}">${w}</button>`).join('')}</div></div>`:''}
   ${x.rep?`<div class="fld"><span>Повторять до</span><input type="date" data-f="repu" value="${esc(x.rep.until||'')}" title="Пусто — бесконечно" aria-label="Повторять до (пусто — бесконечно)"></div>`:''}
@@ -585,13 +593,42 @@ $('#tundo').onclick=()=>{
  else if(lastDel){S.tasks.splice(lastDel.i,0,lastDel.t);lastDel=null}
  save();$('#toast').classList.remove('on');render();
 };
+function remInput(iso){const d=new Date(iso);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())}
+function remLabel(iso){const d=new Date(iso),k=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),hm=pad(d.getHours())+':'+pad(d.getMinutes());return k===today()?hm:fmtDate(k).toLowerCase()+' '+hm}
+function remPresets(x){const o=[];if(x.date&&x.date>=today())o.push(['d9','В день задачи, 9:00']);o.push(['h1','Через час'],['e18','Сегодня 18:00'],['t9','Завтра 9:00']);return o}
+function remAt(k,x){const d=new Date();if(k==='h1')return new Date(Date.now()+36e5);if(k==='e18'){d.setHours(18,0,0,0);return d}if(k==='t9'){d.setDate(d.getDate()+1);d.setHours(9,0,0,0);return d}if(k==='d9'&&x.date){const[a,b,c]=x.date.split('-').map(Number);return new Date(a,b-1,c,9,0,0)}return new Date(Date.now()+36e5)}
+const REMK='ritm-remseen';let remSeen={};try{remSeen=JSON.parse(localStorage.getItem(REMK)||'{}')||{}}catch(e){}
+let remQ=[];const REMA={};
+function checkRem(){
+ const now=Date.now();let fresh=[];
+ for(const x of S.tasks){if(!x.remind||x.done||x.deleted)continue;const t=Date.parse(x.remind);if(!(t<=now)||now-t>864e5)continue;const k=x.id+'|'+x.remind;if(remSeen[k])continue;remSeen[k]=now;fresh.push(x)}
+ if(!fresh.length)return;
+ for(const k in remSeen)if(now-remSeen[k]>14*864e5)delete remSeen[k];
+ try{localStorage.setItem(REMK,JSON.stringify(remSeen))}catch(e){}
+ fresh.forEach(x=>{if(!remQ.includes(x.id))remQ.push(x.id);D&&D.notify('⏰ '+x.title,'Напоминание · '+L(x.listId).name,{persist:true,id:x.id})});
+ showRem();try{ring()}catch(e){}
+}
+let remBox=null;
+function showRem(){
+ remQ=remQ.filter(id=>{const x=T(id);return x&&!x.done});
+ if(!remBox){remBox=document.createElement('div');remBox.className='modal';remBox.id='remBox';remBox.hidden=true;document.body.appendChild(remBox)}
+ if(!remQ.length){remBox.hidden=true;return}
+ remBox.innerHTML=`<div class="mbox rembox" role="alertdialog" aria-modal="true" aria-labelledby="remH"><h2 id="remH">⏰ Напоминание</h2>${remQ.map(id=>{const x=T(id);return `<div class="remit" style="--hl:${esc(L(x.listId).color)}"><div class="rt"><b>${esc(x.title)}</b><small>${esc(remLabel(x.remind))} · ${esc(L(x.listId).name)}</small></div><button class="btn ghost" data-act="remOpen" data-id="${esc(x.id)}">Открыть</button><button class="btn" data-act="remOk" data-id="${esc(x.id)}">ОК</button></div>`}).join('')}<p class="mnote" style="margin:0">ОК только скрывает напоминание — задача останется в списке, пока вы сами её не отметите.</p></div>`;
+ remBox.hidden=false;
+}
+REMA.remOk=el=>{const id=el.dataset.id;remQ=remQ.filter(i=>i!==id);stopAlarm&&stopAlarm();showRem()};
+REMA.remOpen=el=>{const id=el.dataset.id;remQ=remQ.filter(i=>i!==id);showRem();if(view!=='tasks')location.hash='#tasks';setTimeout(()=>openTask(id),30)};
+REMA.remSet=el=>{const x=T(openId);if(!x)return;x.remind=remAt(el.dataset.k,x).toISOString();save();renderDrawer();refresh()};
+REMA.remClear=()=>{const x=T(openId);if(!x)return;x.remind=null;save();renderDrawer();refresh()};
+setInterval(checkRem,10000);setTimeout(checkRem,1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(checkRem,300)});
 function toggleTask(id){
  const x=T(id);if(!x)return;if(!x.done)ding();
  if(!x.done&&x.rep&&x.date){
   const nx=nextDate(x.rep,x.date),now=Date.now();
-  S.tasks.push(Object.assign({},x,{id:uid(),done:true,doneAt:now,rep:null,pomos:0,sub:x.sub.map(s=>Object.assign({},s)),created:now}));
+  S.tasks.push(Object.assign({},x,{id:uid(),done:true,doneAt:now,rep:null,remind:null,pomos:0,sub:x.sub.map(s=>Object.assign({},s)),created:now}));
   if(x.rep.until&&nx>x.rep.until){x.done=true;x.doneAt=now;toast('Выполнено — это был последний повтор')}
-  else{x.date=nx;x.sub=x.sub.map(s=>Object.assign({},s,{d:false}));toast('Выполнено. Следующий раз: '+fmtDate(nx).toLowerCase())}
+  else{if(x.remind){const dd=Math.round((Date.parse(nx)-Date.parse(x.date))/864e5);x.remind=new Date(Date.parse(x.remind)+dd*864e5).toISOString()}x.date=nx;x.sub=x.sub.map(s=>Object.assign({},s,{d:false}));toast('Выполнено. Следующий раз: '+fmtDate(nx).toLowerCase())}
   save();if(openId===id)renderDrawer();refresh();return;
  }x.done=!x.done;x.doneAt=x.done?Date.now():0;save();
  if(x.done)toast('Задача выполнена');
@@ -893,6 +930,7 @@ const A={
  reset:()=>{S.timer.running=false;S.timer.left=dur(S.timer.mode);save();tickUI()},
  skip:()=>complete(true)
 };
+Object.assign(A,REMA);
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act]');if(!el)return;
  const id=el.dataset.id||el.closest('[data-id]')?.dataset.id;
@@ -927,6 +965,7 @@ function onField(e){
   if(!S.timer.running)S.timer.left=dur(S.timer.mode);save();tickUI();if(e.type==='change'&&view==='focus'&&!el.closest('.rset'))renderFocus();return}
  const f=el.dataset.f,x=T(openId);if(!f||!x)return;
  if(f==='repf'){const v=el.value;if(!v)x.rep=null;else{if(!x.date)x.date=today();const keep=x.rep&&x.rep.f==='w'&&x.rep.days.length?x.rep.days:[wdOf(x.date)];x.rep={f:v,days:v==='w'?keep:[],until:x.rep?x.rep.until||null:null}}save();renderDrawer();refresh();return}
+ if(f==='remind'){const t=el.value?new Date(el.value):null;x.remind=t&&!isNaN(t)?t.toISOString():null;save();refresh();return}
  if(f==='repu'){if(x.rep){x.rep.until=el.value||null;save();refresh()}return}
  if(f==='tags')x.tags=el.value.split(',').map(s=>s.trim().replace(/^#/,'')).filter(Boolean);
  else if(f==='date')x.date=el.value||null;
@@ -962,8 +1001,8 @@ let preferRemote=false,sb=null,sbUser=null,pushT=null,pullT=null,pushing=false,p
 try{if(window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'ritm-auth'}})}catch(e){sb=null}
 if(!S.sync||typeof S.sync!=='object')S.sync={snap:{},cur:{},uid:null};
 const isoT=ms=>new Date(ms).toISOString();
-const taskRow=x=>({id:x.id,title:String(x.title||''),notes:String(x.notes||''),date:x.date||null,list_id:x.listId||'inbox',prio:+x.prio||0,tags:x.tags||[],sub:x.sub||[],done:!!x.done,done_at:x.doneAt?isoT(x.doneAt):null,pomos:+x.pomos||0,created_at:isoT(x.created||Date.now()),rep:x.rep||null});
-const fromTask=r=>({id:r.id,title:r.title||'',notes:r.notes||'',date:r.date||null,listId:r.list_id||'inbox',prio:+r.prio||0,tags:r.tags||[],sub:Array.isArray(r.sub)?r.sub:[],done:!!r.done,doneAt:r.done_at?Date.parse(r.done_at):0,pomos:+r.pomos||0,created:r.created_at?Date.parse(r.created_at):Date.now(),rep:r.rep||null});
+const taskRow=x=>({id:x.id,title:String(x.title||''),notes:String(x.notes||''),date:x.date||null,list_id:x.listId||'inbox',prio:+x.prio||0,tags:x.tags||[],sub:x.sub||[],done:!!x.done,done_at:x.doneAt?isoT(x.doneAt):null,pomos:+x.pomos||0,created_at:isoT(x.created||Date.now()),rep:x.rep||null,remind_at:x.remind||null});
+const fromTask=r=>({id:r.id,title:r.title||'',notes:r.notes||'',date:r.date||null,listId:r.list_id||'inbox',prio:+r.prio||0,tags:r.tags||[],sub:Array.isArray(r.sub)?r.sub:[],done:!!r.done,doneAt:r.done_at?Date.parse(r.done_at):0,pomos:+r.pomos||0,created:r.created_at?Date.parse(r.created_at):Date.now(),rep:r.rep||null,remind:r.remind_at?new Date(r.remind_at).toISOString():null});
 function localRows(){
  const m={};
  S.lists.forEach((l,i)=>{m['lists:'+l.id]={t:'lists',row:{id:l.id,name:l.name,color:l.color,sort:i}}});
@@ -1052,7 +1091,7 @@ function subscribe(){
 }
 async function setUser(u){
  const was=sbUser&&sbUser.id;sbUser=u||null;
- if(sbUser&&was!==sbUser.id){
+ if(sbUser&&was!==sbUser.id){setTimeout(()=>pushSub(false).catch(()=>{}),2000);
   if(S.sync.uid!==sbUser.id){
    S.sync={snap:{},cur:{},uid:sbUser.id};
    try{const{data}=await sb.from('tasks').select('id').eq('deleted',false).limit(1);
@@ -1068,7 +1107,7 @@ async function setUser(u){
 function acctHTML(){
  if(!sb)return '<div class="acct"><small>Синхронизация недоступна в этой сборке</small></div>';
  if(!sbUser)return `<div class="acct"><button class="nb" data-act="signin">${ICON.cloud}Войти и синхронизировать</button></div>`;
- return `<div class="acct"><div class="who">${ICON.cloud}<div><b>${esc(sbUser.email||'')}</b><small class="syncline ${syncErr?'err':''}">${esc(syncMsg)}</small></div></div><button class="lnk" data-act="signout">Выйти</button>${!D&&('setAppBadge' in navigator)&&window.Notification&&Notification.permission==='default'?' · <button class="lnk" data-act="badgeOn">Включить цифру на иконке</button>':''}</div>`;
+ return `<div class="acct"><div class="who">${ICON.cloud}<div><b>${esc(sbUser.email||'')}</b><small class="syncline ${syncErr?'err':''}">${esc(syncMsg)}</small></div></div><button class="lnk" data-act="signout">Выйти</button>${canPush&&Notification.permission!=='granted'?' · <button class="lnk" data-act="pushOn">Включить напоминания</button>':(!D&&('setAppBadge' in navigator)&&window.Notification&&Notification.permission==='default'?' · <button class="lnk" data-act="badgeOn">Включить цифру на иконке</button>':'')}</div>`;
 }
 const authBox=document.createElement('div');authBox.id='authBox';authBox.className='modal';authBox.hidden=true;
 authBox.innerHTML=`<form class="mbox" id="auth" autocomplete="on"><h2>Вход в Ритм</h2><p class="mnote">Один аккаунт для Mac и телефона: задачи, помо и часы синхронизируются.</p>
@@ -1082,6 +1121,19 @@ A.signin=()=>{authBox.hidden=false;authMsg('');setTimeout(()=>authBox.querySelec
 A.authClose=()=>{authBox.hidden=true};
 A.signout=async()=>{try{await sb.auth.signOut()}catch(e){}setUser(null);toast('Вы вышли. Данные остались на этом устройстве.')};
 A.badgeOn=async()=>{try{await Notification.requestPermission()}catch(e){}renderNav()};
+const VAPID='BKy1Y5pzM2AKxOA9WL3I4bGogwm7t9lVTZkJgj3t_F9EmhS9DJFbVlpGiqsMbGqCJNMtY2UywX0lQx6OReJGh3A';
+var canPush=!D&&('serviceWorker' in navigator)&&('PushManager' in window)&&!!window.Notification;
+function b64u(v){const p='='.repeat((4-v.length%4)%4),b=atob((v+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function pushSub(ask){
+ if(!canPush||!sb||!sbUser)return false;
+ if(ask){const p=await Notification.requestPermission();if(p!=='granted'){toast('Уведомления не разрешены — включите их в настройках телефона');renderNav();return false}}
+ else if(Notification.permission!=='granted')return false;
+ const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+ const j=sub.toJSON();const{error}=await sb.from('push_subs').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
+ if(error)throw error;return true;
+}
+A.pushOn=async()=>{try{if(await pushSub(true))toast('Напоминания включены на этом устройстве')}catch(e){toast('Не удалось включить напоминания: '+(e.message||e))}renderNav()};
 A.signup=async()=>{
  const f=$('#auth'),email=f.email.value.trim(),password=f.password.value;
  if(!email||password.length<6){authMsg('Введите почту и пароль не короче 6 символов',true);return}
