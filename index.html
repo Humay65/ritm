@@ -1020,8 +1020,21 @@ function localRows(){
  m['settings:me']={t:'settings',row:{data:S.settings}};
  return m;
 }
-const H=r=>JSON.stringify(r);
+// Snapshot hash ignores empty (null) fields, so adding a new optional column never marks every row as "changed here".
+const H=r=>JSON.stringify(r,(k,v)=>v===null?undefined:v);
+const H0=r=>JSON.stringify(r);
+migrateSnap();
 const CONFLICT={lists:'user_id,id',tasks:'user_id,id',sessions:'user_id,id',work_log:'user_id,day',settings:'user_id'};
+function migrateSnap(){
+ if(S.sync.hv===2)return;const snap=S.sync.snap||{},cur=localRows();
+ for(const[k,v]of Object.entries(cur)){
+  if(!(k in snap))continue;const r=v.row,c=[H0(r)];
+  if(v.t==='tasks'){const a=Object.assign({},r);delete a.end_date;c.push(H0(a));delete a.remind_at;c.push(H0(a))}
+  if(v.t==='sessions'){const a=Object.assign({},r);delete a.note;c.push(H0(a))}
+  if(c.includes(snap[k])||snap[k]===H(r))snap[k]=H(r);
+ }
+ S.sync.hv=2;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
 function setSync(msg,err){syncMsg=msg;syncErr=!!err;document.querySelectorAll('.syncline').forEach(el=>{el.textContent=msg;el.classList.toggle('err',!!err)})}
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -1036,6 +1049,16 @@ async function push(){
   for(const k of Object.keys(snap)){if(k in cur)continue;const i=k.indexOf(':'),t=k.slice(0,i),id=k.slice(i+1);if(t==='work_log'||t==='settings'){delete snap[k];continue}(del[t]=del[t]||[]).push({k,id})}
   const n=Object.values(up).reduce((a,x)=>a+x.length,0)+Object.values(del).reduce((a,x)=>a+x.length,0);
   if(!n){pushing=false;return}
+  // Safety net: if many of the rows we are about to send were changed on another device after our last pull,
+  // this device is stale — take the server's version instead of overwriting it.
+  if(up.tasks&&up.tasks.length&&S.sync.cur.tasks){
+   const ids=up.tasks.map(x=>x.row.id);let newer=[];
+   for(let i=0;i<ids.length;i+=200){const{data,error}=await sb.from('tasks').select('*').in('id',ids.slice(i,i+200)).gt('updated_at',S.sync.cur.tasks);if(error)throw error;newer=newer.concat(data||[])}
+   if(newer.length>3){
+    const loc=localRows(),pr=preferRemote;preferRemote=true;for(const r of newer)applyRow('tasks',r,loc,snap);preferRemote=pr;
+    const ns=new Set(newer.map(r=>r.id));up.tasks=up.tasks.filter(x=>!ns.has(x.row.id));writeLocal();refresh();
+   }
+  }
   setSync('Отправляю…');
   for(const t of ['lists','tasks','sessions','work_log','settings']){
    const items=up[t]||[];
@@ -1047,10 +1070,11 @@ async function push(){
  }catch(e){setSync(navigator.onLine===false?'Нет сети — отправлю, когда появится':'Не удалось отправить: '+(e&&e.message||e),true);clearTimeout(pushT);pushT=setTimeout(push,15000)}
  pushing=false;if(again)schedulePush();
 }
+let pullSkip=null;
 function applyRow(t,r,local,snap){
  const key=t==='work_log'?'work_log:'+r.day:t==='settings'?'settings:me':t+':'+r.id;
  const loc=local[key],locH=loc?H(loc.row):undefined;
- if(!preferRemote&&(loc?snap[key]!==locH:(key in snap)))return false; // changed here, not yet sent: local version wins
+ if(!preferRemote&&(loc?snap[key]!==locH:(key in snap))){if(t==='tasks'&&pullSkip)pullSkip.push(r);return false} // changed here, not yet sent: local version wins
  if(r.deleted){
   if(!loc){delete snap[key];return false}
   if(t==='lists')S.lists=S.lists.filter(l=>l.id!==r.id||l.id==='inbox');
@@ -1077,7 +1101,11 @@ async function pull(){
    for(let from=0;;from+=1000){
     const{data,error}=await sb.from(t).select('*').gte('updated_at',since).order('updated_at',{ascending:true}).range(from,from+999);
     if(error)throw error;
+    pullSkip=[];
     for(const r of data||[]){if(r.updated_at>maxU)maxU=r.updated_at;if(applyRow(t,r,local,snap))changed=true}
+    // Many rows changed elsewhere while this device also "changed" them: this device is stale, server wins.
+    if(pullSkip.length>3){const pr=preferRemote;preferRemote=true;for(const r of pullSkip)if(applyRow(t,r,local,snap))changed=true;preferRemote=pr}
+    pullSkip=null;
     if(!data||data.length<1000)break;
    }
    S.sync.cur[t]=maxU;
