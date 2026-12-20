@@ -803,7 +803,7 @@ function gridHTML(days){
   sess.forEach(z=>{const st=z.at-z.mins*6e4;if(z.at<=dS||st>=dS+864e5)return;const s=Math.max(0,Math.round((st-dS)/6e4)),e=Math.min(1440,Math.round((z.at-dS)/6e4));if(e-s>=3)items.push({s,e,z})});
   const evs=layoutDay(items).map(it=>{
    const top=it.s/60*h,ht=Math.max(18,(it.e-it.s)/60*h-2),w=100/it.n,st=`top:${top}px;height:${ht}px;left:calc(${it.col*w}% + 1px);width:calc(${w}% - 3px)`;
-   if(it.z){const z=it.z,tk=z.taskId?T(z.taskId):null,col=tk?L(tk.listId).color:z.cat?L(z.cat).color:'#cdb8b0';return `<div class="sev" style="${st};--hl:${esc(col)}" title="Фокус ${z.mins} мин${z.label?' · '+esc(z.label):''}">🍅 ${esc(z.label||(tk?tk.title:'Фокус'))}<small>${tfmt(it.s)}–${tfmt(it.e)}</small></div>`}
+   if(it.z){const z=it.z,tk=z.taskId?T(z.taskId):null,col=z.cat?L(z.cat).color:tk&&tk.listId!=='inbox'?L(tk.listId).color:tk?L(tk.listId).color:'#cdb8b0';return `<div class="sev" style="${st};--hl:${esc(col)}" title="Фокус ${z.mins} мин${z.label?' · '+esc(z.label):''}">🍅 ${esc(z.label||(tk?tk.title:'Фокус'))}<small>${tfmt(it.s)}–${tfmt(it.e)}</small></div>`}
    const x=it.x;return `<div class="tev${x.done?' done':''}${x._v?' virt':''}" style="${st};--hl:${esc(L(x.listId).color)}" data-act="open" data-id="${esc(x.id)}" draggable="${x._v?'false':'true'}" data-dur="${it.e-it.s}"><b>${x.done?'✓ ':''}${x._v?'↻ ':''}${esc(x.title)}</b>${ht>30?`<small>${tlabel(x)}</small>`:''}</div>`;
   }).join('');
   const nowL=k===t?`<i class="nowl" style="top:${(new Date().getHours()*60+new Date().getMinutes())/60*h}px"></i>`:'';
