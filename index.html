@@ -896,8 +896,27 @@ function ring(){audio();if(!ac)return;try{
 function alarm(){stopAlarm();ring()}
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,stopAlarm,true));
 function beep(){audio();if(!ac)return;try{[0,.35,.7].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+o;os.frequency.value=880;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.28);os.start(t);os.stop(t+.3)})}catch(e){}}
-function setMode(m){const tm=S.timer;tm.mode=m;tm.running=false;tm.left=dur(m);save();if(view==='focus')renderFocus();tickUI()}
+function setMode(m,force){if(!force&&S.timer.mode==='focus'&&m!=='focus'&&focusElapsed()>=1){askPartial(()=>setMode(m,true));return}const tm=S.timer;tm.mode=m;tm.running=false;tm.left=dur(m);save();if(view==='focus')renderFocus();tickUI()}
 function start(){stopAlarm();audio();const tm=S.timer;if(tm.running){tm.left=Math.max(0,Math.ceil((tm.endAt-Date.now())/1000));tm.running=false}else{if(tm.left<=0)tm.left=dur(tm.mode);tm.endAt=Date.now()+tm.left*1000;tm.running=true}save();tickUI()}
+function focusElapsed(){const tm=S.timer;if(tm.mode!=='focus')return 0;const left=tm.running?Math.max(0,Math.ceil((tm.endAt-Date.now())/1000)):tm.left;return Math.max(0,Math.round((dur('focus')-left)/60))}
+function savePartial(mins){const tm=S.timer;S.sessions.push({id:uid(),at:Date.now(),mins,taskId:tm.taskId,label:String(tm.label||'').trim(),cat:focusCat()});const x=T(tm.taskId);if(x)x.pomos++;tm.cycle++}
+// Interrupting a focus that has already run: ask whether to keep the minutes.
+let partBox=null,partNext=null,partWas=false;
+function askPartial(next,quiet){
+ const m=focusElapsed();if(m<1){next(false);return}
+ if(quiet){savePartial(m);next(true);toast('Сохранено '+m+' мин фокуса');return}
+ const tm=S.timer;partWas=tm.running;if(tm.running){tm.left=Math.max(0,Math.ceil((tm.endAt-Date.now())/1000));tm.running=false;save();tickUI()}
+ partNext=next;
+ if(!partBox){partBox=document.createElement('div');partBox.className='modal';partBox.hidden=true;document.body.appendChild(partBox)}
+ const x=T(tm.taskId),lab=String(tm.label||'').trim()||(x?x.title:'');
+ partBox.innerHTML=`<div class="mbox rembox" role="alertdialog" aria-modal="true" aria-labelledby="partH"><h2 id="partH">Помидор прерван</h2><p style="margin:0">Прошло <b>${m} мин</b>${lab?' · '+esc(lab):''}. Сохранить их в статистику и запись концентрации?</p>
+  <div style="display:flex;flex-direction:column;gap:8px"><button class="btn" data-act="partSave">Сохранить ${m} мин</button><button class="btn ghost" data-act="partDrop">Не сохранять</button><button class="btn ghost" data-act="partCancel">${partWas?'Продолжить фокус':'Отмена'}</button></div></div>`;
+ partBox.hidden=false;partBox.querySelector('[data-act=partSave]').focus();
+}
+function partClose(){if(partBox)partBox.hidden=true;const n=partNext;partNext=null;return n}
+REMA.partSave=()=>{const m=focusElapsed(),n=partClose();if(!n)return;savePartial(m);n(true);toast('Сохранено '+m+' мин фокуса')};
+REMA.partDrop=()=>{const n=partClose();if(n)n(false)};
+REMA.partCancel=()=>{partClose();if(partWas){start()}};
 function complete(skip){
  const tm=S.timer,st=S.settings;
  if(tm.mode==='focus'&&!skip){
@@ -1088,8 +1107,8 @@ const A={
  sesDel:el=>{if(!el.dataset.ok){el.dataset.ok='1';el.textContent='Точно удалить?';return}S.sessions=S.sessions.filter(z=>z.id!==el.dataset.sid);editSid=null;save();renderFocus();toast('Сессия удалена')},
  mode:el=>setMode(el.dataset.m),
  start:()=>start(),
- reset:()=>{S.timer.running=false;S.timer.left=dur(S.timer.mode);save();tickUI()},
- skip:()=>complete(true)
+ reset:(el,id,e,quiet)=>askPartial(()=>{S.timer.running=false;S.timer.left=dur(S.timer.mode);save();if(view==='focus')renderFocus();tickUI()},quiet),
+ skip:(el,id,e,quiet)=>askPartial(()=>complete(true),quiet)
 };
 Object.assign(A,REMA,CALA);
 document.addEventListener('click',e=>{
@@ -1153,12 +1172,12 @@ document.addEventListener('dragend',()=>{dragId=null;document.querySelectorAll('
 
 if(D)D.onCommand((cmd,arg)=>{
  if(cmd==='view')go(arg);
- else if(cmd==='mode')setMode(arg);
+ else if(cmd==='mode'){if(S.timer.mode==='focus'&&arg!=='focus'&&focusElapsed()>=1)askPartial(()=>setMode(arg,true),true);else setMode(arg,true)}
  else if(cmd==='hush')stopAlarm();
  else if(cmd==='label'){S.timer.label=String(arg||'');save();if(view==='focus')renderFocus();tickUI()}
  else if(cmd==='start')start();
- else if(cmd==='reset')A.reset();
- else if(cmd==='skip')complete(true);
+ else if(cmd==='reset')A.reset(null,null,null,true);
+ else if(cmd==='skip')A.skip(null,null,null,true);
  else if(cmd==='newTask'){if(view!=='tasks')go('tasks');setTimeout(()=>$('#qaIn')?.focus(),30)}
  else if(cmd==='export')D.saveFile(JSON.stringify(S,null,1)).then(ok=>ok&&toast('Данные сохранены'));
  else if(cmd==='import'){try{const n=JSON.parse(arg);if(!n||!Array.isArray(n.tasks)||!Array.isArray(n.lists))throw 0;lastDel=null;lastWipe=JSON.parse(JSON.stringify(S));S={...seed(),...n,sample:false};S.timer.running=false;save();closeDrawer();render();toast('Данные импортированы',true)}catch(e){toast('Файл не похож на резервную копию Ритма')}}
