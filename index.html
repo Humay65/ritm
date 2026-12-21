@@ -693,7 +693,7 @@ REMA.endClear=()=>{const x=T(openId);if(!x)return;x.end=null;save();renderDrawer
 REMA.remClear=()=>{const x=T(openId);if(!x)return;x.remind=null;save();renderDrawer();refresh()};
 setInterval(checkRem,10000);setTimeout(checkRem,1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(checkRem,300)});
-function toggleTask(id){
+function toggleTask(id){{const x0=T(id);if(x0&&!x0.done&&S.timer.taskId===id&&!S.timer.running&&S.timer.left>=dur(S.timer.mode))S.timer.taskId=null}
  const x=T(id);if(!x)return;if(!x.done)ding();
  if(!x.done&&x.rep&&x.date){
   const nx=nextDate(x.rep,x.date),now=Date.now();
@@ -943,7 +943,7 @@ function renderFocus(){
  const todayS=S.sessions.filter(s=>iso(new Date(s.at))===t),mins=todayS.reduce((a,s)=>a+s.mins,0);
  const days=[...Array(7)].map((_,i)=>{const k=addDays(t,i-6);return{k,m:S.sessions.filter(s=>iso(new Date(s.at))===k).reduce((a,s)=>a+s.mins,0)}});
  const max=Math.max(60,...days.map(d=>d.m)),week=days.reduce((a,d)=>a+d.m,0);
- const opts=S.tasks.filter(x=>!x.done).sort(byDate);
+ const opts=S.tasks.filter(x=>!x.done||x.id===tm.taskId).sort(byDate);
  const inCycle=tm.cycle%st.every;
  $('#main').innerHTML=`<div class="head"><h1>Фокус</h1></div><div class="focus">
  <section class="timer" id="tbox">
@@ -957,7 +957,7 @@ function renderFocus(){
    <input id="flabel" list="fsug" value="${esc(tm.label||'')}" placeholder="Например: Трейдинг 1, Учёба, Сербский" autocomplete="off">
    <datalist id="fsug">${S.lists.filter(l=>l.id!=='inbox').map(l=>`<option value="${esc(l.name)} 1"></option>`).join('')}</datalist>
    <div class="fcat" id="fcat"></div>
-   <select id="ftask" aria-label="Задача"><option value="">Без привязки к задаче</option>${opts.map(x=>`<option value="${esc(x.id)}"${x.id===tm.taskId?' selected':''}>${esc(x.title)}</option>`).join('')}</select></div>
+   <select id="ftask" aria-label="Задача"><option value="">Без привязки к задаче</option>${opts.map(x=>`<option value="${esc(x.id)}"${x.id===tm.taskId?' selected':''}>${x.done?'✓ ':''}${esc(x.title)}</option>`).join('')}</select></div>
  </section>
  <section>
   <div class="stats"><div class="st"><b>${todayS.length}</b><span>помидоров сегодня</span></div><div class="st"><b>${Math.floor(mins/60)}ч ${mins%60}м</b><span>фокуса сегодня</span></div></div>
@@ -1176,6 +1176,7 @@ if(D)D.onCommand((cmd,arg)=>{
  else if(cmd==='hush')stopAlarm();
  else if(cmd==='label'){S.timer.label=String(arg||'');save();if(view==='focus')renderFocus();tickUI()}
  else if(cmd==='start')start();
+ else if(cmd==='tick'){const tm=S.timer;if(tm.running&&Date.now()>=tm.endAt)complete()}
  else if(cmd==='reset')A.reset(null,null,null,true);
  else if(cmd==='skip')A.skip(null,null,null,true);
  else if(cmd==='newTask'){if(view!=='tasks')go('tasks');setTimeout(()=>$('#qaIn')?.focus(),30)}
