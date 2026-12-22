@@ -1049,6 +1049,8 @@ function renderStats(){
   cal+=`<div class="sw">${cells}<div class="swt"><span>${w.m?fmtM(w.m):'—'}</span><small>${w.n?w.n+' помо · ':''}${from}–${to}</small></div></div>`;
  }
  $('#main').innerHTML=`<div class="head"><h1>Часы работы</h1><div class="sp"></div><button class="btn ghost" data-act="stNow">Текущий месяц</button></div>
+ <div class="shead"><h2>${MONN[stM]} ${stY}</h2><button class="ib" data-act="stMove" data-n="-1" aria-label="Предыдущий месяц">‹</button><button class="ib" data-act="stMove" data-n="1" aria-label="Следующий месяц">›</button></div>
+ <div class="scal" style="margin-bottom:28px">${cal}</div>
  <div class="kpis">
   <div class="kpi sun"><span>Эта неделя</span><b>${fmtM(wk.m)}</b><small>${wk.n} помо · ${diff}</small></div>
   <div class="kpi"><span>${MONN[stM]} ${stY}</span><b>${fmtM(mo.m)}</b><small>${mo.n} помо</small></div>
@@ -1059,8 +1061,6 @@ function renderStats(){
  <section class="ybars"><div class="row"><div class="yr"><button class="ib" data-act="stYear" data-n="-1" aria-label="Предыдущий год">‹</button><b>${stY}</b><button class="ib" data-act="stYear" data-n="1" aria-label="Следующий год">›</button></div>
   <div class="ybig"><b>${fmtM(yr.m)}</b><span>${yr.n} помо за ${stY} год${act?' · в среднем '+fmtM(Math.round(yr.m/act))+' ('+Math.round(yr.n/act)+' помо) в месяц':''}</span></div></div>
   <div class="yb">${ms.map((x,i)=>`<button class="${i===stM?'on':''}" data-act="stMonth" data-m="${i}" aria-label="${MONN[i]}: ${fmtM(x.m)}"><span class="v">${x.m?Math.floor(x.m/60)+' ч':''}${x.n?`<small>${x.n} помо</small>`:''}</span><i style="height:${x.m?Math.max(3,x.m/mx*78):0}%"></i>${MONS[i]}</button>`).join('')}</div></section>
- <div class="shead"><h2>${MONN[stM]} ${stY}</h2><button class="ib" data-act="stMove" data-n="-1" aria-label="Предыдущий месяц">‹</button><button class="ib" data-act="stMove" data-n="1" aria-label="Следующий месяц">›</button></div>
- <div class="scal">${cal}</div>
  <p style="font-size:13px;color:var(--mute)">Считаются завершённые помидоры из раздела «Фокус» и часы из «Часов работы» за 2026 год (по 26 ноября), 1 помо = 25 мин. Сфера помидора определяется по тому, что вы написали в «Над чем работаете». Если день записан и там, и здесь, берётся большее значение, чтобы не считать дважды. В ячейке дня — число помо и время фокуса, справа — итог недели.</p>`;
 }
 
